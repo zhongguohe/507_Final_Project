@@ -1,6 +1,7 @@
-"""Rank MovieLens movies by ordinary or activity-weighted average rating."""
+"""Search MovieLens titles and rank movies by ordinary or weighted rating."""
 
 import argparse
+import re
 from collections import Counter
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
@@ -11,22 +12,26 @@ from zipfile import ZipFile
 from load_data import DATA_ARCHIVE, read_records
 
 
+TRAILING_ARTICLE = re.compile(r"^(.+), (The|An|A)( \(\d{4}\))?$", re.IGNORECASE)
+
+
 @dataclass(frozen=True)
 class Movie:
-    """A rated MovieLens movie with a unique ID, at least one rating,
-    and averages between 0.5 and 5.0 when computed.
+    """A catalog movie with a unique ID and a nonnegative rating count.
+
+    Unrated titles have no averages. Computed averages are between 0.5 and 5.0.
     """
 
     movie_id: int
     title: str
     genres: tuple[str, ...]
     rating_count: int
-    average_rating: float
+    average_rating: float | None
     weighted_average_rating: float | None = None
 
 
-def load_rated_movies(archive_path: Path = DATA_ARCHIVE) -> list[Movie]:
-    """Join movie details to equal-weight and activity-weighted rating totals."""
+def load_movies(archive_path: Path = DATA_ARCHIVE) -> list[Movie]:
+    """Join every catalog title to its ordinary and weighted rating totals."""
     rating_counts = Counter()
     rating_totals = Counter()
     weighted_totals = Counter()
@@ -49,8 +54,11 @@ def load_rated_movies(archive_path: Path = DATA_ARCHIVE) -> list[Movie]:
         for row in read_records(archive, "movies.csv"):
             movie_id = int(row["movieId"])
             rating_count = rating_counts[movie_id]
-            if rating_count == 0:
-                continue
+            average = None
+            weighted_average = None
+            if rating_count:
+                average = rating_totals[movie_id] / rating_count
+                weighted_average = weighted_totals[movie_id] / weight_totals[movie_id]
 
             movies.append(
                 Movie(
@@ -58,12 +66,36 @@ def load_rated_movies(archive_path: Path = DATA_ARCHIVE) -> list[Movie]:
                     title=row["title"],
                     genres=tuple(row["genres"].split("|")),
                     rating_count=rating_count,
-                    average_rating=rating_totals[movie_id] / rating_count,
-                    weighted_average_rating=weighted_totals[movie_id] / weight_totals[movie_id],
+                    average_rating=average,
+                    weighted_average_rating=weighted_average,
                 )
             )
 
     return movies
+
+
+def load_rated_movies(archive_path: Path = DATA_ARCHIVE) -> list[Movie]:
+    """Return the catalog entries with at least one rating."""
+    return [movie for movie in load_movies(archive_path) if movie.rating_count > 0]
+
+
+def search_movies(movies: Iterable[Movie], query: str) -> list[Movie]:
+    """Find title substrings regardless of case, also accepting leading articles."""
+    query = query.strip().casefold()
+    if not query:
+        raise ValueError("title query must contain at least one character")
+
+    matches = []
+    for movie in movies:
+        if query in movie.title.casefold():
+            matches.append(movie)
+            continue
+        trailing_article = TRAILING_ARTICLE.fullmatch(movie.title)
+        if trailing_article:
+            title, article, year = trailing_article.groups()
+            if query in f"{article} {title}{year or ''}".casefold():
+                matches.append(movie)
+    return matches
 
 
 def eligible_movies(
@@ -74,13 +106,16 @@ def eligible_movies(
     return (
         movie
         for movie in movies
-        if movie.rating_count >= min_ratings
+        if movie.rating_count > 0
+        and movie.rating_count >= min_ratings
         and any(name.casefold() == normalized_genre for name in movie.genres)
     )
 
 
 def ranking_key(movie: Movie) -> tuple[float, int, int]:
     """Give higher priority to higher averages, higher counts, and smaller IDs."""
+    if movie.average_rating is None:
+        raise ValueError("Movie must have a computed average")
     return movie.average_rating, movie.rating_count, -movie.movie_id
 
 
@@ -153,17 +188,41 @@ def print_weighting_comparison(candidates: list[Movie], k: int, algorithm: str):
         )
 
 
+def format_score(score: float | None) -> str:
+    """Display an available rating on the five-star scale."""
+    return "N/A" if score is None else f"{score:.3f}/5"
+
+
+def print_movie_details(movies: list[Movie]):
+    """Print the catalog and score details for every title match."""
+    if not movies:
+        print("No movies matched that title.")
+        return
+
+    for movie in movies:
+        print(
+            f"Title: {movie.title}\n"
+            f"MovieLens ID: {movie.movie_id}\n"
+            f"Genres: {', '.join(movie.genres)}\n"
+            f"Ratings: {movie.rating_count:,}\n"
+            f"Average rating: {format_score(movie.average_rating)}\n"
+            f"Activity-weighted average: {format_score(movie.weighted_average_rating)}\n"
+        )
+
+
 def main():
-    """Parse a recommendation query and print its ranked results."""
+    """Parse a title search or recommendation query and print its results."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--genre", required=True, help="MovieLens genre, such as Sci-Fi")
+    modes = parser.add_mutually_exclusive_group(required=True)
+    modes.add_argument("--genre", help="MovieLens genre, such as Sci-Fi")
+    modes.add_argument("--title", help="Show details for movies matching the title text")
     parser.add_argument(
-        "--min-ratings", type=int, required=True, help="Minimum number of ratings"
+        "--min-ratings", type=int, help="Minimum number of ratings for a genre query"
     )
-    parser.add_argument("--k", type=int, required=True, help="Maximum number of results")
+    parser.add_argument("--k", type=int, help="Maximum number of results for a genre query")
     parser.add_argument(
-        "--algorithm", choices=("sort", "heap"), default="sort",
-        help="Ranking method (default: sort)",
+        "--algorithm", choices=("sort", "heap"),
+        help="Ranking method for a genre query (default: sort)",
     )
     parser.add_argument(
         "--compare-weighting", action="store_true",
@@ -171,18 +230,30 @@ def main():
     )
     args = parser.parse_args()
 
+    if args.title is not None:
+        ranking_options = (args.min_ratings, args.k, args.algorithm)
+        if args.compare_weighting or any(value is not None for value in ranking_options):
+            parser.error("--title cannot be combined with ranking options")
+        if not args.title.strip():
+            parser.error("--title must contain at least one character")
+        print_movie_details(search_movies(load_movies(), args.title))
+        return
+
+    if args.min_ratings is None or args.k is None:
+        parser.error("--genre requires --min-ratings and --k")
     if args.min_ratings < 0:
         parser.error("--min-ratings must be zero or greater")
     if args.k < 1:
         parser.error("--k must be at least 1")
 
     movies = load_rated_movies()
+    algorithm = args.algorithm or "sort"
     if args.compare_weighting:
         candidates = list(eligible_movies(movies, args.genre, args.min_ratings))
-        print_weighting_comparison(candidates, args.k, args.algorithm)
+        print_weighting_comparison(candidates, args.k, algorithm)
         return
 
-    results = top_movies(movies, args.genre, args.min_ratings, args.k, args.algorithm)
+    results = top_movies(movies, args.genre, args.min_ratings, args.k, algorithm)
     if not results:
         print("No rated movies matched those filters.")
         return

@@ -1,0 +1,42 @@
+# MovieLens Movie Rankings Specification
+
+## 1. System claims
+
+The program explores the MovieLens catalog through three command-line queries.
+
+| Query | Inputs | Output |
+| --- | --- | --- |
+| Top K recommendations | A genre, a minimum raw rating count of zero or greater, a positive K, and an optional ranking algorithm (`sort` by default or `heap`) | Up to K rated movies with title, ordinary average, and raw rating count. Genre matching uses the complete genre label and ignores case and surrounding whitespace. |
+| Weighting comparison | The recommendation inputs plus `--compare-weighting` | One row per movie in either Top K list, with its raw rating count and rank and score under each scoring rule. A rank shown as `>K` is outside that list's Top K. Both lists use the same candidate pool and ranking algorithm. |
+| Title search | A nonblank title fragment passed with `--title` | Matching catalog records in source order, with original title, MovieLens ID, genres, raw rating count, and both averages. Matching ignores case and checks both the original title and a leading-article form when a title has a trailing `, The`, `, A`, or `, An` before an optional release year. Unrated matches show `N/A` for both averages. |
+
+The ordinary average gives every rating equal weight. The activity-weighted average multiplies each rating by that user's total number of ratings in the entire dataset, adds these products for the movie, and divides by the sum of those user weights. Each rating from a higher-activity user has more influence on the movie's weighted average. The weight measures rating activity in this dataset.
+
+Both scoring rules rank by the selected average from highest to lowest, then by raw rating count from highest to lowest, then by MovieLens ID from smallest to largest. Sorting uses the computed averages before rounding them for display.
+
+## 2. Data contract
+
+The runtime source is the original `ml-latest-small.zip` archive bundled with this repository, distributed by GroupLens Research at the University of Minnesota. The archive supplies two UTF-8 CSV tables with headers under `ml-latest-small/`. The loader assumes the archive contains the published schema and that each rating refers to a movie in the catalog. [GroupLens MovieLens Latest Small README](https://files.grouplens.org/datasets/movielens/ml-latest-small-README.html)
+
+| File | Fields used and assumptions | Transformation |
+| --- | --- | --- |
+| `movies.csv` | `movieId` is a unique integer, `title` is the source title, and `genres` is a pipe-separated list of labels. | Parse the ID, keep the source title, split the genre labels, and join the rating aggregates on `movieId`. Keep catalog movies with zero ratings available for title search. |
+| `ratings.csv` | `userId` is an integer, `movieId` is an integer foreign key, and `rating` is a numeric value from 0.5 to 5.0 in half-star steps. Each row contributes one rating. | Count all rating rows per user first. Then accumulate the raw count, ordinary sum, weighted sum, and total weight per movie. Compute the ordinary and weighted averages once per rated movie. |
+
+## 3. Data structure and algorithm decision
+
+The bounded min-heap is the preferred method for selecting a small K from a large set of eligible movies. It holds at most K candidates and keeps the lowest-priority one at the root. Once full, it replaces that root only when a better movie arrives, then orders the retained movies for output. Full sorting is the alternative and the CLI default. It sorts the entire eligible set and slices the first K. Both methods share the same priority tuple so filtering, cutoff ties, and final ordering agree. `benchmark.py` compares both methods on the same prefiltered candidates and checks that the results match before timing.
+
+The table uses `M` for catalog movies, `R` for ratings, `U` for users, `N` for eligible movies after filtering, and `H = min(K, N)`. Loading costs assume constant-sized fields and expected constant-time hash operations. Ranking costs describe worst-case bounds for positive K, including ordering the final results.
+
+| Operation | Full sort | Bounded min-heap |
+| --- | --- | --- |
+| Load and aggregate both CSVs | `O(R + M)` expected time and `O(M + U)` space | `O(R + M)` expected time and `O(M + U)` space |
+| Filter by genre and raw rating count | `O(M)` time for a bounded number of genre labels per movie | `O(M)` time for a bounded number of genre labels per movie |
+| Select and order Top K from N eligible movies | `O(N log(N + 1))` time and `O(N)` additional space | `O(N log(H + 1))` time and `O(H)` additional space |
+| Compare ordinary and weighted lists | Materialize N candidates, rank twice, and combine up to 2H results. `O(N log(N + 1))` time and `O(N)` additional space. | Materialize N candidates, rank twice, and combine up to 2H results. `O(N log(H + 1))` time and `O(N)` additional space. |
+| Search by title | Scan M titles and compare the query with at most two forms of each title. Runtime depends on title and query lengths and is linear in M when those lengths are bounded. | Same title scan. |
+
+## 4. Falsification line
+
+The system fails its specification if either ranking method returns movie IDs other than `[1, 10]` for the Sci-Fi query with a 100-rating minimum and K of 2 in `test_top_k_applies_tie_breakers_at_cutoff`.

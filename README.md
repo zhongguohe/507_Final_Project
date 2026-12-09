@@ -1,6 +1,6 @@
 # MovieLens Movie Rankings
 
-SI 507 capstone project. The program compares full sorting and a bounded min-heap, and shows how movie rankings change when frequent raters receive more weight.
+SI 507 capstone project. The program ranks movies, compares ordinary and activity-weighted ratings, and lets users look up movie details by title.
 
 ## Get movie recommendations
 
@@ -25,6 +25,14 @@ python recommend.py --genre Sci-Fi --min-ratings 100 --k 5 --compare-weighting
 ```
 
 For the weighted score, each rating gets a weight equal to the total number of ratings that user submitted in the dataset. The movie's weighted average is the sum of its ratings multiplied by their weights, divided by the sum of those weights. Both rankings use the same eligible movies, minimum raw rating count, and tie-breakers. The comparison shows the rank and score for each movie that appears on either list. A rank such as `>5` means the movie is outside that Top K. Add `--algorithm heap` to select both lists with the min-heap.
+
+## Search a title and view movie details
+
+```sh
+python recommend.py --title "The Matrix (1999)"
+```
+
+Search accepts part of a title and ignores capitalization. For example, `The Matrix (1999)` also matches the catalog title `Matrix, The (1999)`. Results show the MovieLens ID, genres, raw rating count, and both averages. Titles with zero ratings show `N/A` for both averages. See [SPEC.md](SPEC.md) for the data contract and ranking rules.
 
 ## Compare ranking methods
 

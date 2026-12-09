@@ -19,3 +19,9 @@ I kept full sorting as my baseline and added a bounded min-heap to see how the n
 I chose each user's total number of MovieLens ratings as their weight so I could compare rankings when frequent raters have more influence. I used AI to help implement the weighted average, show the two rankings side by side, and write a test with scores I could check by hand. I kept the same genre filter, minimum raw rating count, and tie-breakers in both rankings so I could see what changed when I changed the scoring rule.
 
 I used the sci-fi query with at least 100 ratings and a Top 5 cutoff. In the weighted ranking, Inception moved from seventh to third and entered the Top 5. Eternal Sunshine of the Spotless Mind moved from fourth to sixth.
+
+## December 9, 2026 | Title search and project specification
+
+I added title search and movie details as the third way to explore the data. I chose to keep titles in their MovieLens form in the results while accepting familiar search terms like The Matrix. I included movies with no ratings in the search so I could still look up their catalog details.
+
+I used AI to help implement and test the search and draft `SPEC.md`. I kept the same ranking and weighted-average rules and documented them against the working program. I used The Matrix to check that a title search returns the movie ID, genres, rating count, and both scores.
