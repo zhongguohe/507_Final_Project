@@ -1,6 +1,6 @@
 # MovieLens Movie Rankings
 
-SI 507 capstone project. I plan to compare full sorting and a size-k min-heap for ranking movies, and investigate how the results change when frequent raters receive more weight.
+SI 507 capstone project. The program compares full sorting and a bounded min-heap for movie rankings. I also plan to investigate how the results change when frequent raters receive more weight.
 
 ## Get movie recommendations
 
@@ -11,6 +11,20 @@ python recommend.py --genre Sci-Fi --min-ratings 100 --k 5
 ```
 
 The program prints each movie's title, average rating, and rating count. It matches genres regardless of capitalization and only includes movies that have ratings. Movies are sorted by average rating from highest to lowest, then by rating count from highest to lowest. If both match, the smaller MovieLens ID comes first.
+
+Full sorting is the default. Run the same query with a bounded min-heap by passing `--algorithm heap`.
+
+```sh
+python recommend.py --genre Sci-Fi --min-ratings 100 --k 5 --algorithm heap
+```
+
+## Compare ranking methods
+
+```sh
+python benchmark.py
+```
+
+The benchmark compares the two methods on the same candidates in the same order and verifies that their ranked results match. Timing includes ranking and excludes loading and filtering. With `n` eligible movies and `m = min(k, n)`, the full sort takes `O(n log n)` worst-case time and `O(n)` additional space. The min-heap keeps at most `m` movies, replacing its lowest-priority entry when a better movie arrives. Including sorting its finalists, it takes `O(n log(m + 1))` worst-case time and `O(m)` additional space for positive `k`. Measured times depend on the data, `k`, and Python's sorting implementation.
 
 ## Run the test suite
 

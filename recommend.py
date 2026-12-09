@@ -4,6 +4,7 @@ import argparse
 from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass
+from heapq import heappush, heapreplace
 from zipfile import ZipFile
 
 from load_data import DATA_ARCHIVE, read_records
@@ -53,22 +54,54 @@ def load_rated_movies() -> list[Movie]:
     return movies
 
 
-def top_movies(
-    movies: Iterable[Movie], genre: str, min_ratings: int, k: int
-) -> list[Movie]:
-    """Return up to k matches, breaking ties by count and then movie ID."""
+def eligible_movies(
+    movies: Iterable[Movie], genre: str, min_ratings: int
+) -> Iterable[Movie]:
+    """Yield movies in the requested genre that meet the rating threshold."""
     normalized_genre = genre.strip().casefold()
-    eligible = (
+    return (
         movie
         for movie in movies
         if movie.rating_count >= min_ratings
         and any(name.casefold() == normalized_genre for name in movie.genres)
     )
-    ranked = sorted(
-        eligible,
-        key=lambda movie: (-movie.average_rating, -movie.rating_count, movie.movie_id),
-    )
-    return ranked[:k]
+
+
+def ranking_key(movie: Movie) -> tuple[float, int, int]:
+    """Give higher priority to higher averages, higher counts, and smaller IDs."""
+    return movie.average_rating, movie.rating_count, -movie.movie_id
+
+
+def rank_top_movies(
+    movies: Iterable[Movie], k: int, algorithm: str = "sort"
+) -> list[Movie]:
+    """Rank qualifying movies using a full sort or a heap of up to k entries."""
+    if k < 0:
+        raise ValueError("k must be zero or greater")
+    if algorithm not in ("sort", "heap"):
+        raise ValueError("algorithm must be 'sort' or 'heap'")
+    if k == 0:
+        return []
+    if algorithm == "sort":
+        return sorted(movies, key=ranking_key, reverse=True)[:k]
+
+    heap = []
+    for position, movie in enumerate(movies):
+        # Prefer the earlier input on an identical key and keep Movie out of comparisons.
+        entry = (ranking_key(movie), -position, movie)
+        if len(heap) < k:
+            heappush(heap, entry)
+        elif entry[0] > heap[0][0]:
+            heapreplace(heap, entry)
+
+    return [movie for _, _, movie in sorted(heap, reverse=True)]
+
+
+def top_movies(
+    movies: Iterable[Movie], genre: str, min_ratings: int, k: int, algorithm: str = "sort"
+) -> list[Movie]:
+    """Filter by genre and minimum rating count, then return up to k movies."""
+    return rank_top_movies(eligible_movies(movies, genre, min_ratings), k, algorithm)
 
 
 def main():
@@ -79,6 +112,10 @@ def main():
         "--min-ratings", type=int, required=True, help="Minimum number of ratings"
     )
     parser.add_argument("--k", type=int, required=True, help="Maximum number of results")
+    parser.add_argument(
+        "--algorithm", choices=("sort", "heap"), default="sort",
+        help="Ranking method (default: sort)",
+    )
     args = parser.parse_args()
 
     if args.min_ratings < 0:
@@ -86,7 +123,9 @@ def main():
     if args.k < 1:
         parser.error("--k must be at least 1")
 
-    results = top_movies(load_rated_movies(), args.genre, args.min_ratings, args.k)
+    results = top_movies(
+        load_rated_movies(), args.genre, args.min_ratings, args.k, args.algorithm
+    )
     if not results:
         print("No rated movies matched those filters.")
         return
