@@ -8,11 +8,13 @@ The program explores the MovieLens catalog through three command-line queries.
 | --- | --- | --- |
 | Top K recommendations | A genre, a minimum raw rating count of zero or greater, a positive K, and an optional ranking algorithm (`sort` by default or `heap`) | Up to K rated movies with title, ordinary average, and raw rating count. Genre matching uses the complete genre label and ignores case and surrounding whitespace. |
 | Weighting comparison | The recommendation inputs plus `--compare-weighting` | One row per movie in either Top K list, with its raw rating count and rank and score under each scoring rule. A rank shown as `>K` is outside that list's Top K. Both lists use the same candidate pool and ranking algorithm. |
-| Title search | A nonblank title fragment passed with `--title` | Matching catalog records in source order, with original title, MovieLens ID, genres, raw rating count, and both averages. Matching ignores case and checks both the original title and a leading-article form when a title has a trailing `, The`, `, A`, or `, An` before an optional release year. Unrated matches show `N/A` for both averages. |
+| Title search | A nonblank title fragment passed with `--title` | Matching catalog records in source order, with original title, MovieLens ID, genres, raw rating count, and both averages. Matching ignores case and accent marks. It checks both the catalog title and a leading-article form for titles that end with `, The`, `, A`, or `, An`, including those followed by parenthesized alternate titles or release years. Unrated matches show `N/A` for both averages. |
 
 The ordinary average gives every rating equal weight. The activity-weighted average multiplies each rating by that user's total number of ratings in the entire dataset, adds these products for the movie, and divides by the sum of those user weights. Each rating from a higher-activity user has more influence on the movie's weighted average. The weight measures rating activity in this dataset.
 
 Both scoring rules rank by the selected average from highest to lowest, then by raw rating count from highest to lowest, then by MovieLens ID from smallest to largest. Sorting uses the computed averages before rounding them for display.
+
+These rankings summarize the ratings in the bundled dataset. Activity weighting increases the influence of prolific raters, so a movie's change in rank reflects the scoring rule and the users who chose to rate it.
 
 ## 2. Data contract
 
@@ -25,7 +27,7 @@ The runtime source is the original `ml-latest-small.zip` archive bundled with th
 
 ## 3. Data structure and algorithm decision
 
-The bounded min-heap is the preferred method for selecting a small K from a large set of eligible movies. It holds at most K candidates and keeps the lowest-priority one at the root. Once full, it replaces that root only when a better movie arrives, then orders the retained movies for output. Full sorting is the alternative and the CLI default. It sorts the entire eligible set and slices the first K. Both methods share the same priority tuple so filtering, cutoff ties, and final ordering agree. `benchmark.py` compares both methods on the same prefiltered candidates and checks that the results match before timing.
+The bounded min-heap is a good choice for selecting a small K from a large set of eligible movies. It holds at most K candidates and keeps the lowest-priority one at the root. Once full, it replaces that root only when a better movie arrives, then orders the retained movies for output. Full sorting is the alternative and the CLI default. It sorts the entire eligible set and slices the first K. Both methods share the same priority tuple so filtering, cutoff ties, and final ordering agree. `benchmark.py` compares both methods on the same prefiltered candidates and checks that the results match before timing. With K near the candidate count, the heap maintains more entries and still has to sort its finalists, so the full sort can be faster.
 
 The table uses `M` for catalog movies, `R` for ratings, `U` for users, `N` for eligible movies after filtering, and `H = min(K, N)`. Loading costs assume constant-sized fields and expected constant-time hash operations. Ranking costs describe worst-case bounds for positive K, including ordering the final results.
 

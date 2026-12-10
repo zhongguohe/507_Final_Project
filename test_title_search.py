@@ -1,5 +1,6 @@
 """Check title search against MovieLens names and missing ratings."""
 
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -51,6 +52,13 @@ def test_title_search_includes_movies_without_ratings(title_archive: Path):
     assert [movie.movie_id for movie in load_rated_movies(title_archive)] == [2]
 
 
+def test_title_search_accepts_unaccented_queries_and_articles_before_alternate_titles():
+    movies = load_movies()
+
+    assert [movie.movie_id for movie in search_movies(movies, "Leon: The Professional")] == [293]
+    assert [movie.movie_id for movie in search_movies(movies, "The City of Lost Children")] == [29]
+
+
 def test_title_search_cli_displays_matrix_details():
     command = [
         sys.executable, "-B", str(Path(__file__).with_name("recommend.py")),
@@ -66,3 +74,20 @@ def test_title_search_cli_displays_matrix_details():
         "Average rating: 4.192/5",
         "Activity-weighted average: 4.179/5",
     }.issubset(result.stdout.splitlines())
+
+
+def test_title_search_keeps_legacy_encoded_output_readable():
+    command = [
+        sys.executable, "-B", str(Path(__file__).with_name("recommend.py")),
+        "--title", "Ghost in the Shell",
+    ]
+    result = subprocess.run(
+        command,
+        check=True,
+        capture_output=True,
+        encoding="gbk",
+        env={**os.environ, "PYTHONIOENCODING": "gbk"},
+    )
+
+    assert r"Title: Ghost in the Shell (K\xf4kaku kid\xf4tai) (1995)" in result.stdout
+    assert "MovieLens ID: 741" in result.stdout

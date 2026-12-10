@@ -2,17 +2,19 @@
 
 import argparse
 import re
+import sys
 from collections import Counter
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from heapq import heappush, heapreplace
 from pathlib import Path
+from unicodedata import combining, normalize
 from zipfile import ZipFile
 
 from load_data import DATA_ARCHIVE, read_records
 
 
-TRAILING_ARTICLE = re.compile(r"^(.+), (The|An|A)( \(\d{4}\))?$", re.IGNORECASE)
+TRAILING_ARTICLE = re.compile(r"^(.+?), (The|An|A)( \(.*\))?$", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -79,21 +81,29 @@ def load_rated_movies(archive_path: Path = DATA_ARCHIVE) -> list[Movie]:
     return [movie for movie in load_movies(archive_path) if movie.rating_count > 0]
 
 
+def normalize_title(text: str) -> str:
+    """Fold case and remove accent marks for title matching."""
+    return "".join(
+        character for character in normalize("NFD", text.casefold())
+        if not combining(character)
+    )
+
+
 def search_movies(movies: Iterable[Movie], query: str) -> list[Movie]:
-    """Find title substrings regardless of case, also accepting leading articles."""
-    query = query.strip().casefold()
+    """Find title substrings with flexible accents, case, and leading articles."""
+    query = normalize_title(query.strip())
     if not query:
         raise ValueError("title query must contain at least one character")
 
     matches = []
     for movie in movies:
-        if query in movie.title.casefold():
+        if query in normalize_title(movie.title):
             matches.append(movie)
             continue
         trailing_article = TRAILING_ARTICLE.fullmatch(movie.title)
         if trailing_article:
-            title, article, year = trailing_article.groups()
-            if query in f"{article} {title}{year or ''}".casefold():
+            title, article, suffix = trailing_article.groups()
+            if query in normalize_title(f"{article} {title}{suffix or ''}"):
                 matches.append(movie)
     return matches
 
@@ -266,4 +276,6 @@ def main():
 
 
 if __name__ == "__main__":
+    # Keep the CLI usable when a redirected stream uses a legacy code page.
+    sys.stdout.reconfigure(errors="backslashreplace")
     main()

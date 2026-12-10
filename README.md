@@ -2,9 +2,11 @@
 
 SI 507 capstone project. The program ranks movies, compares ordinary and activity-weighted ratings, and lets users look up movie details by title.
 
-## Get movie recommendations
+## Setup and data
 
-From the repository folder, run this command with Python 3.10 or newer.
+Clone the repository and run commands from its top folder with Python 3.10 or newer. The command-line program and benchmark use the Python standard library and the bundled `ml-latest-small.zip`. Run `python load_data.py` to verify that the archive contains 9,742 movie records and 100,836 rating records.
+
+## Get movie recommendations
 
 ```sh
 python recommend.py --genre Sci-Fi --min-ratings 100 --k 5
@@ -32,7 +34,9 @@ For the weighted score, each rating gets a weight equal to the total number of r
 python recommend.py --title "The Matrix (1999)"
 ```
 
-Search accepts part of a title and ignores capitalization. For example, `The Matrix (1999)` also matches the catalog title `Matrix, The (1999)`. Results show the MovieLens ID, genres, raw rating count, and both averages. Titles with zero ratings show `N/A` for both averages. See [SPEC.md](SPEC.md) for the data contract and ranking rules.
+Search accepts part of a title and ignores capitalization and accent marks. For example, `The Matrix (1999)` also matches the catalog title `Matrix, The (1999)`. Results show the MovieLens ID, genres, raw rating count, and both averages. Titles with zero ratings show `N/A` for both averages. See [SPEC.md](SPEC.md) for the data contract and ranking rules.
+
+When redirecting output from a terminal with a legacy encoding, use `python -X utf8 recommend.py` with your query options to preserve all title characters in the output.
 
 ## Compare ranking methods
 
@@ -40,7 +44,7 @@ Search accepts part of a title and ignores capitalization. For example, `The Mat
 python benchmark.py
 ```
 
-The benchmark compares the two methods on the same candidates in the same order and verifies that their ranked results match. Timing includes ranking and excludes loading and filtering. With `n` eligible movies and `m = min(k, n)`, the full sort takes `O(n log n)` worst-case time and `O(n)` additional space. The min-heap keeps at most `m` movies, replacing its lowest-priority entry when a better movie arrives. Including sorting its finalists, it takes `O(n log(m + 1))` worst-case time and `O(m)` additional space for positive `k`. Measured times depend on the data, `k`, and Python's sorting implementation.
+The benchmark verifies that both methods return the same results on the same candidate lists before timing. It times ranking after loading and filtering, alternates which algorithm runs first, and reports the median per call. With `n` eligible movies and `m = min(k, n)`, the full sort takes `O(n log(n + 1))` worst-case time and `O(n)` additional space. The min-heap keeps at most `m` movies, replacing its lowest-priority entry when a better movie arrives. Including sorting its finalists, it takes `O(n log(m + 1))` worst-case time and `O(m)` additional space for positive `k`. Measured times depend on candidate order, `k`, and the Python environment.
 
 ## Run the test suite
 
@@ -49,13 +53,7 @@ python -m pip install pytest
 python -m pytest
 ```
 
-## Run the December 8 check-in
-
-From the repository folder, run the following command with Python 3. It reads `movies.csv` and `ratings.csv` from the included GroupLens archive and prints the number of records in each. It runs offline with the Python standard library.
-
-```sh
-python load_data.py
-```
+## Dataset credit
 
 The original archive includes the dataset description and usage license in `ml-latest-small/README.txt`. [MovieLens Latest Small, GroupLens Research](https://grouplens.org/datasets/movielens/latest/).
 

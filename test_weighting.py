@@ -1,5 +1,7 @@
 """Check the activity-weighted averages and their effect on movie rankings."""
 
+import subprocess
+import sys
 from pathlib import Path
 from zipfile import ZipFile
 
@@ -64,3 +66,25 @@ def test_weighted_average_can_change_the_top_movie(activity_archive: Path, algor
 
     assert [movie.movie_id for movie in ordinary] == [2]
     assert [movie.movie_id for movie in weighted] == [1]
+
+
+def test_weighting_cli_reports_movies_entering_and_leaving_top_five():
+    command = [
+        sys.executable, "-B", str(Path(__file__).with_name("recommend.py")),
+        "--genre", "Sci-Fi", "--min-ratings", "100", "--k", "5",
+        "--compare-weighting", "--algorithm",
+    ]
+    sort_output = subprocess.check_output([*command, "sort"], text=True)
+    heap_output = subprocess.check_output([*command, "heap"], text=True)
+    assert heap_output == sort_output
+
+    rows = {}
+    for line in sort_output.splitlines()[2:]:
+        title, count, ordinary, weighted = (cell.strip() for cell in line.split("|"))
+        rows[title] = (count, ordinary, weighted)
+
+    assert len(rows) == 6
+    assert rows["Inception (2010)"] == ("143", ">5 (4.066)", "3 (4.190)")
+    assert rows["Eternal Sunshine of the Spotless Mind (2004)"] == (
+        "131", "4 (4.160)", ">5 (4.176)"
+    )
