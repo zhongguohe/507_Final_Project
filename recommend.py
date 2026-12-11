@@ -172,26 +172,34 @@ def top_movies(
     return rank_top_movies(eligible_movies(movies, genre, min_ratings), k, algorithm)
 
 
-def print_weighting_comparison(candidates: list[Movie], k: int, algorithm: str):
-    """Print both scores and Top K positions for movies on either list."""
-    if not candidates:
-        print("No rated movies matched those filters.")
-        return
-
+def compare_weighting(
+    candidates: list[Movie], k: int, algorithm: str = "sort"
+) -> list[tuple[Movie, int | None, int | None]]:
+    """Return movies on either Top K list with their ordinary and weighted ranks."""
     ordinary = rank_top_movies(candidates, k, algorithm)
     weighted = rank_top_movies(candidates, k, algorithm, key=weighted_ranking_key)
     ordinary_ranks = {movie.movie_id: rank for rank, movie in enumerate(ordinary, 1)}
     weighted_ranks = {movie.movie_id: rank for rank, movie in enumerate(weighted, 1)}
     movies = {movie.movie_id: movie for movie in [*ordinary, *weighted]}
+    return [
+        (movie, ordinary_ranks.get(movie_id), weighted_ranks.get(movie_id))
+        for movie_id, movie in movies.items()
+    ]
 
-    title_width = max(5, max(len(movie.title) for movie in movies.values()))
+
+def print_weighting_comparison(candidates: list[Movie], k: int, algorithm: str):
+    """Print both scores and Top K positions for movies on either list."""
+    comparison = compare_weighting(candidates, k, algorithm)
+    if not comparison:
+        print("No rated movies matched those filters.")
+        return
+
+    title_width = max(5, max(len(movie.title) for movie, _, _ in comparison))
     print(f"Movies in either Top {k} ({len(candidates)} eligible)")
     print(f"{'Movie':<{title_width}} | {'Ratings':>7} | {'Ordinary':>12} | {'Weighted':>12}")
-    for movie in movies.values():
-        ordinary_rank = ordinary_ranks.get(movie.movie_id, f">{k}")
-        weighted_rank = weighted_ranks.get(movie.movie_id, f">{k}")
-        ordinary_cell = f"{ordinary_rank} ({movie.average_rating:.3f})"
-        weighted_cell = f"{weighted_rank} ({movie.weighted_average_rating:.3f})"
+    for movie, ordinary_rank, weighted_rank in comparison:
+        ordinary_cell = f"{ordinary_rank or f'>{k}'} ({movie.average_rating:.3f})"
+        weighted_cell = f"{weighted_rank or f'>{k}'} ({movie.weighted_average_rating:.3f})"
         print(
             f"{movie.title:<{title_width}} | {movie.rating_count:>7,} "
             f"| {ordinary_cell:>12} | {weighted_cell:>12}"

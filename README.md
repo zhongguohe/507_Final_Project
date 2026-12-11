@@ -1,10 +1,23 @@
 # MovieLens Movie Rankings
 
-SI 507 capstone project. The program ranks movies, compares ordinary and activity-weighted ratings, and lets users look up movie details by title.
+SI 507 capstone project. The Streamlit app and command-line program rank movies, compare ordinary and activity-weighted ratings, and look up movie details by title.
 
 ## Setup and data
 
-Clone the repository and run commands from its top folder with Python 3.10 or newer. The command-line program and benchmark use the Python standard library and the bundled `ml-latest-small.zip`. Run `python load_data.py` to verify that the archive contains 9,742 movie records and 100,836 rating records.
+Clone the repository and run commands from its top folder. The Streamlit app and test suite require Python 3.11 or newer. The standalone command-line program and benchmark use the standard library and run on Python 3.10 or newer. All modes use the bundled `ml-latest-small.zip`. Run `python load_data.py` to verify that the archive contains 9,742 movie records and 100,836 rating records.
+
+## Launch the Streamlit app
+
+```sh
+python -m pip install -r requirements.txt
+python -m streamlit run app.py
+```
+
+Use the sidebar to navigate among the three pages.
+
+1. **Top K recommendations.** Set the genre to **Sci-Fi**, the minimum rating count to **100**, and K to **5**. Switch the algorithm between full sorting and the min-heap to see that the order stays the same.
+2. **Compare rankings.** Use **Sci-Fi**, **100** ratings, and **K = 5** again. The table shows rank movement and marks movies that entered or left the Top 5 after weighting. *Inception* enters and *Eternal Sunshine of the Spotless Mind* leaves.
+3. **Search titles.** Enter `The Matrix`, then select `Matrix, The (1999)` from the matches to see its genres, MovieLens ID, rating count, and both averages.
 
 ## Get movie recommendations
 
@@ -49,7 +62,7 @@ The benchmark verifies that both methods return the same results on the same can
 ## Run the test suite
 
 ```sh
-python -m pip install pytest
+python -m pip install -r requirements.txt pytest
 python -m pytest
 ```
 

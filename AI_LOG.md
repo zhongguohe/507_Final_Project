@@ -25,3 +25,9 @@ I used the sci-fi query with at least 100 ratings and a Top 5 cutoff. In the wei
 I added title search and movie details as the third way to explore the data. I chose to keep titles in their MovieLens form in the results while accepting familiar search terms like The Matrix. I included movies with no ratings in the search so I could still look up their catalog details.
 
 I used AI to help implement and test the search and draft `SPEC.md`. I kept the same ranking and weighted-average rules and documented them against the working program. I used The Matrix to check that a title search returns the movie ID, genres, rating count, and both scores.
+
+## December 11, 2026 | Streamlit interface
+
+I added a Streamlit interface with three views for Top K recommendations, ordinary and activity-weighted rankings, and title search with movie details. I used AI to help build the interface, share the ranking and search logic with the command line, and write interface tests.
+
+I kept the same filters, ordering rules, and command-line commands so that the two interfaces explore the same data. I chose to show which movies enter or leave the weighted Top K and used the Sci-Fi example and The Matrix to check the results.

@@ -2,13 +2,13 @@
 
 ## 1. System claims
 
-The program explores the MovieLens catalog through three command-line queries.
+The Streamlit app and command-line program use the same bundled MovieLens catalog and ranking rules. The app sidebar has three pages, **Top K recommendations**, **Compare rankings**, and **Search titles**. In the CLI, use `--genre`, `--min-ratings`, and `--k` for recommendations. Add `--compare-weighting` for the ranking comparison, or use `--title` for title search.
 
 | Query | Inputs | Output |
 | --- | --- | --- |
 | Top K recommendations | A genre, a minimum raw rating count of zero or greater, a positive K, and an optional ranking algorithm (`sort` by default or `heap`) | Up to K rated movies with title, ordinary average, and raw rating count. Genre matching uses the complete genre label and ignores case and surrounding whitespace. |
-| Weighting comparison | The recommendation inputs plus `--compare-weighting` | One row per movie in either Top K list, with its raw rating count and rank and score under each scoring rule. A rank shown as `>K` is outside that list's Top K. Both lists use the same candidate pool and ranking algorithm. |
-| Title search | A nonblank title fragment passed with `--title` | Matching catalog records in source order, with original title, MovieLens ID, genres, raw rating count, and both averages. Matching ignores case and accent marks. It checks both the catalog title and a leading-article form for titles that end with `, The`, `, A`, or `, An`, including those followed by parenthesized alternate titles or release years. Unrated matches show `N/A` for both averages. |
+| Weighting comparison | A genre, a minimum raw rating count, a positive K, and a ranking algorithm | One row per movie in either Top K list, with its raw rating count and rank and score under each scoring rule. A rank shown as `>K` is outside that list's Top K. Streamlit also shows the rank movement for movies in both lists and marks movies that entered or left the weighted Top K. Both lists use the same candidate pool and ranking algorithm. |
+| Title search | A nonblank title fragment and, in Streamlit, selection of a matching title | Matching catalog records in source order. The CLI prints details for each match. Streamlit shows details for the selected match. Details include the original title, MovieLens ID, genres, raw rating count, and both averages. Matching ignores case and accent marks. It checks both the catalog title and a leading-article form for titles that end with `, The`, `, A`, or `, An`, including those followed by parenthesized alternate titles or release years. Unrated matches show `N/A` for both averages. |
 
 The ordinary average gives every rating equal weight. The activity-weighted average multiplies each rating by that user's total number of ratings in the entire dataset, adds these products for the movie, and divides by the sum of those user weights. Each rating from a higher-activity user has more influence on the movie's weighted average. The weight measures rating activity in this dataset.
 
