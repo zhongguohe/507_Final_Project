@@ -13,11 +13,11 @@ from recommend import (
     RANKING_KEYS,
     compare_weighting,
     eligible_movies,
-    format_score,
     load_movies,
     rank_top_movies,
-    search_movies,
 )
+from unified_catalog import IMDB_RATINGS_PATH, build_unified_catalog
+from unified_views import show_imdb_rankings, show_unified_search
 
 
 VIEWS = (
@@ -68,6 +68,30 @@ def cinema_image_url() -> str:
 def international_catalog():
     """Load the independent film metadata snapshot once per app process."""
     return load_catalog()
+
+
+@st.cache_resource
+def unified_catalog(ratings_file_version: int | None):
+    """Share the merged catalog and refresh it when the local ratings file changes."""
+    movies, films = catalog(), international_catalog()
+    if ratings_file_version is not None:
+        try:
+            return build_unified_catalog(movies, films, ratings_path=IMDB_RATINGS_PATH), False
+        except (OSError, EOFError, ValueError):
+            return build_unified_catalog(movies, films, ratings_path=None), True
+    return build_unified_catalog(movies, films, ratings_path=None), False
+
+
+def current_unified_catalog():
+    """Load the merged catalog and surface errors with the optional file."""
+    try:
+        ratings_file_version = IMDB_RATINGS_PATH.stat().st_mtime_ns
+    except FileNotFoundError:
+        ratings_file_version = None
+    films, ratings_failed = unified_catalog(ratings_file_version)
+    if ratings_failed:
+        st.warning("The local IMDb ratings file could not be read. Download a fresh copy to restore IMDb scores.")
+    return films
 
 
 def show_intro(movies: tuple[Movie, ...]):
@@ -250,47 +274,6 @@ def show_comparison(candidates: list[Movie], k: int, algorithm: str):
     st.caption(f"A rank of >{k} means the movie is outside that list’s Top {k}.")
 
 
-def show_search(movies: tuple[Movie, ...]):
-    """Find movies by title and show the selected match's catalog details."""
-    query = st.text_input(
-        "Movie title",
-        value="The Matrix (1999)",
-        key="title_query",
-        help="Search by part of a title, with or without accents.",
-    )
-    if not query.strip():
-        st.info("Enter a movie title to see its details.")
-        return
-    try:
-        matches = search_movies(movies, query)
-    except ValueError:
-        st.info("Enter searchable text from a movie title.")
-        return
-    if not matches:
-        st.info("No movies matched that title.")
-        return
-
-    movie = matches[0]
-    if len(matches) > 1:
-        by_id = {match.movie_id: match for match in matches}
-        movie_id = st.selectbox(
-            f"Choose from {len(matches):,} matches",
-            list(by_id),
-            format_func=lambda match_id: f"{by_id[match_id].title} · {match_id}",
-        )
-        movie = by_id[movie_id]
-
-    with st.container(key="title_details", border=True):
-        st.subheader(movie.title)
-        st.caption(f"MovieLens ID {movie.movie_id} · {', '.join(movie.genres)}")
-        last_rating = movie.last_rating_date.isoformat() if movie.last_rating_date else "N/A"
-        st.caption(f"Release year {movie.release_year or 'Unknown'} · Last rating (UTC) {last_rating}")
-        ratings, ordinary, weighted = st.columns(3)
-        ratings.metric("Ratings", f"{movie.rating_count:,}", border=True)
-        ordinary.metric("Ordinary average", format_score(movie.average_rating), border=True)
-        weighted.metric("Weighted average", format_score(movie.weighted_average_rating), border=True)
-
-
 def show_international_catalog():
     """Browse the recent snapshot by its release dates and original languages."""
     films = international_catalog()
@@ -369,16 +352,30 @@ def main():
         show_international_catalog()
         return
     if view == "Search titles":
-        show_search(movies)
+        show_unified_search(current_unified_catalog())
         return
 
     compare = view == "Compare rankings"
     if compare:
+        comparison_kind = st.radio(
+            "Compare", ("MovieLens averages", "IMDb score vs votes"),
+            horizontal=True, key="compare_source",
+        )
+        if comparison_kind == "IMDb score vs votes":
+            show_imdb_rankings(current_unified_catalog(), compare=True)
+            return
         st.write("Compare equal-weight ratings with scores that give frequent raters more influence.")
     else:
+        ranking_source = st.radio(
+            "Rating source", ("MovieLens ratings", "IMDb ratings"),
+            horizontal=True, key="top_source",
+        )
+        if ranking_source == "IMDb ratings":
+            show_imdb_rankings(current_unified_catalog())
+            return
         st.caption(
             "MovieLens Latest Small contains ratings through 2018. "
-            "Open International & recent films to browse newer releases by language."
+            "Choose IMDb ratings for combined-catalog rankings on this computer."
         )
     genre, minimum, k, algorithm, order = ranking_filters(movies, compare=compare)
     ranges = date_filters(movies)

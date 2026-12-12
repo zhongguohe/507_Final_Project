@@ -43,3 +43,7 @@ I wanted to explore favorite movies, older releases, and recent rating activity 
 ## December 11, 2026 | Recent and international releases
 
 I wanted to explore films released after the MovieLens ratings archive ends and to filter by original language. I used AI to help source and verify a small Wikidata snapshot and add a separate catalog view. I kept the MovieLens rating calculations tied to their original data and used the new catalog for release dates, original languages, and title lookup.
+
+## December 11, 2026 | Combined catalog and IMDb ratings
+
+I wanted to check which 2026 Chinese-language films had the highest scores and find the same titles in the comparison and search views. I used AI to help expand the Wikidata snapshot, match titles by their IMDb IDs, add the language and year filters, and test the three views. I kept both rating scales visible in title details and used IMDb vote counts to compare audience participation with score rank. I kept the IMDb ratings file local and published the open film metadata and title IDs with the code.

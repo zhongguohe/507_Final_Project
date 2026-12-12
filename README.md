@@ -1,6 +1,6 @@
 # MovieLens Movie Rankings
 
-SI 507 capstone project. The Streamlit app and command-line program rank MovieLens movies, compare ordinary and activity-weighted ratings, and look up movie details by title. Streamlit also includes a recent international film catalog.
+SI 507 capstone project. The Streamlit app and command-line program rank MovieLens movies, compare ordinary and activity-weighted ratings, and look up movie details by title. Streamlit combines MovieLens and recent international titles for search and can rank the combined catalog using a local IMDb ratings file.
 
 ## Setup and data
 
@@ -23,6 +23,18 @@ Use the sidebar to switch between the MovieLens rating tools and the internation
 In **Top K recommendations**, use **Sort by** to choose the order. **Most liked (4+ stars)** counts ratings of at least four stars. **Most rated** counts ratings at any score. You can also use either average, release year, or last rating date. Choose **All genres** for a catalog-wide ranking. The **Algorithm** control selects how the app finds the Top K for the chosen order.
 
 Open **Date filters** on either ranking page to select an inclusive release-year range or a range for each film's last recorded MovieLens rating in UTC. For example, choose release years **1990–1999** and sort by **Most liked (4+ stars)**. The rating-date filter chooses eligible films, and scores still use each film's full rating history.
+
+## Explore IMDb ratings for the combined catalog
+
+For personal, non-commercial use on your computer, download the [official IMDb ratings file](https://datasets.imdbws.com/title.ratings.tsv.gz) and save it as `.local-data/title.ratings.tsv.gz` in the repository folder. Keep the file compressed. Streamlit picks up the file on its next rerun. Git ignores the file, and the repository includes only the title IDs and film metadata used for matching. [IMDb non-commercial datasets](https://developer.imdb.com/non-commercial-datasets/) · [IMDb data usage terms](https://help.imdb.com/article/imdb/general-information/can-i-use-imdb-data-in-my-software/G5JTRESSHJBBHTGX)
+
+1. **Top K recommendations.** Select **IMDb ratings**, choose **Chinese languages** under **Original language**, and set both release-year endpoints to **2026**. Choose **Highest IMDb rating**. Adjust **Minimum IMDb votes** to decide how much rating activity a film needs to appear.
+2. **Compare rankings.** Select **IMDb score vs votes** and use the same filters. The two rank columns compare average score and total vote count for the same eligible films. **MovieLens averages** compares ordinary and activity-weighted scores from the bundled data.
+3. **Search titles.** Try `给阿嬷的情书` or `Dear You`. The search includes both catalogs and checks both display and original titles. A detail page can show a MovieLens score out of 5 and an IMDb score out of 10 when both sources have ratings for the same title. Titles without a matching score remain searchable.
+
+Original-language filters use the Wikidata metadata in the snapshot. Films without that metadata are available under **All languages**. The snapshot represents a selection of recent releases, so its rankings reflect the titles covered by the project.
+
+Information courtesy of IMDb (https://www.imdb.com). Used with permission.
 
 ## Get movie recommendations
 
@@ -75,9 +87,9 @@ python -m pytest
 
 The original archive includes the dataset description and usage license in `ml-latest-small/README.txt`. [MovieLens Latest Small, GroupLens Research](https://grouplens.org/datasets/movielens/latest/).
 
-The international catalog is an offline metadata snapshot in `data/recent_movies.json`, with a release cutoff of December 11, 2026. It samples Wikidata films with at least ten Wikimedia sitelinks, a display title, a recorded original language, and a release date precise to the day. A date may be a festival premiere or a regional opening. MovieLens scores and activity dates come from the original ratings archive. [Wikidata data access and licensing](https://www.wikidata.org/wiki/Wikidata:Data_access).
+The international catalog is an offline metadata snapshot in `data/recent_movies.json`, with a release cutoff of December 11, 2026. It samples Wikidata films with at least ten Wikimedia sitelinks and adds selected 2026 Chinese-language releases. The records have a display title, at least one recorded original language, and a release date precise to the day. A date may be a festival premiere or a regional opening. `data/wikidata_title_ids.json` maps Wikidata records with an unambiguous IMDb title ID to that ID. MovieLens scores and activity dates come from the original ratings archive. [Wikidata data access and licensing](https://www.wikidata.org/wiki/Wikidata:Data_access) · [IMDb ID property](https://www.wikidata.org/wiki/Property:P345).
 
-To refresh the snapshot from the live Wikidata Query Service for the same release window, run `python scripts/refresh_recent_movies.py`. This step requires internet access. The app loads the bundled snapshot directly.
+To refresh the snapshot for the same release window, run `python scripts/refresh_recent_movies.py`, then `python scripts/refresh_title_ids.py`. Both scripts require internet access. The app loads the bundled snapshots directly.
 
 F. Maxwell Harper and Joseph A. Konstan (2015). [The MovieLens Datasets: History and Context](https://doi.org/10.1145/2827872).
 

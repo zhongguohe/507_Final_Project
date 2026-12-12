@@ -19382,6 +19382,15 @@
     ]
   },
   {
+    "id": "Q141446863",
+    "title": "Fight Against Evil 3",
+    "original_title": "东北警察故事3",
+    "release_date": "2026-01-23",
+    "languages": [
+      "Chinese"
+    ]
+  },
+  {
     "id": "Q131381634",
     "title": "The Gallerist",
     "original_title": "The Gallerist",
@@ -19526,12 +19535,66 @@
     ]
   },
   {
+    "id": "Q137711426",
+    "title": "Night King",
+    "original_title": "夜王",
+    "release_date": "2026-02-14",
+    "languages": [
+      "Yue Chinese"
+    ]
+  },
+  {
+    "id": "Q138281628",
+    "title": "Light Pillar",
+    "original_title": null,
+    "release_date": "2026-02-14",
+    "languages": [
+      "Mandarin"
+    ]
+  },
+  {
     "id": "Q136458718",
     "title": "Rose",
     "original_title": "Rose",
     "release_date": "2026-02-15",
     "languages": [
       "German"
+    ]
+  },
+  {
+    "id": "Q130301952",
+    "title": "Blades of the Guardians",
+    "original_title": "镖人: 风起大漠",
+    "release_date": "2026-02-17",
+    "languages": [
+      "Putonghua"
+    ]
+  },
+  {
+    "id": "Q132730795",
+    "title": "Per Aspera Ad Astra",
+    "original_title": "星河入梦",
+    "release_date": "2026-02-17",
+    "languages": [
+      "Standard Chinese"
+    ]
+  },
+  {
+    "id": "Q136691769",
+    "title": "Scare Out",
+    "original_title": "惊蛰无声",
+    "release_date": "2026-02-17",
+    "languages": [
+      "Chinese"
+    ]
+  },
+  {
+    "id": "Q138315492",
+    "title": "Pegasus 3",
+    "original_title": "飞驰人生3",
+    "release_date": "2026-02-17",
+    "languages": [
+      "Chinese"
     ]
   },
   {
@@ -19844,6 +19907,15 @@
     ]
   },
   {
+    "id": "Q138843691",
+    "title": "Cold War 1994",
+    "original_title": "寒戰1994",
+    "release_date": "2026-04-26",
+    "languages": [
+      "Yue Chinese"
+    ]
+  },
+  {
     "id": "Q117830073",
     "title": "Mortal Kombat II",
     "original_title": "Mortal Kombat II",
@@ -19870,6 +19942,15 @@
     "release_date": "2026-05-01",
     "languages": [
       "English"
+    ]
+  },
+  {
+    "id": "Q139595861",
+    "title": "Vanishing Point",
+    "original_title": "消失的人",
+    "release_date": "2026-05-01",
+    "languages": [
+      "Putonghua"
     ]
   },
   {
@@ -20160,6 +20241,15 @@
     ]
   },
   {
+    "id": "Q140440648",
+    "title": "I Know Who You Are",
+    "original_title": "抓特务",
+    "release_date": "2026-06-19",
+    "languages": [
+      "Putonghua"
+    ]
+  },
+  {
     "id": "Q116921951",
     "title": "Supergirl",
     "original_title": "Supergirl",
@@ -20175,6 +20265,17 @@
     "release_date": "2026-06-24",
     "languages": [
       "English"
+    ]
+  },
+  {
+    "id": "Q140264326",
+    "title": "It's My Time",
+    "original_title": "魔方小姐",
+    "release_date": "2026-06-30",
+    "languages": [
+      "English",
+      "Putonghua",
+      "Yue Chinese"
     ]
   },
   {
@@ -20194,6 +20295,20 @@
     "languages": [
       "English",
       "French"
+    ]
+  },
+  {
+    "id": "Q140316382",
+    "title": "Kung Fu Soccer",
+    "original_title": "功夫女足",
+    "release_date": "2026-07-11",
+    "languages": [
+      "Cantonese",
+      "English",
+      "Japanese",
+      "Korean",
+      "Mandarin",
+      "Thai"
     ]
   },
   {
@@ -20284,6 +20399,17 @@
     "release_date": "2026-08-09",
     "languages": [
       "English"
+    ]
+  },
+  {
+    "id": "Q140967593",
+    "title": "Once Upon a Time in the Middle East",
+    "original_title": "欢迎来龙餐馆",
+    "release_date": "2026-08-11",
+    "languages": [
+      "Arabic",
+      "English",
+      "Standard Chinese"
     ]
   },
   {
@@ -20522,6 +20648,16 @@
     ]
   },
   {
+    "id": "Q141258832",
+    "title": "Big Little Things",
+    "original_title": "謊言生活",
+    "release_date": "2026-09-11",
+    "languages": [
+      "Standard Chinese",
+      "Yue Chinese"
+    ]
+  },
+  {
     "id": "Q136524973",
     "title": "I Play Rocky",
     "original_title": "I Play Rocky",
@@ -20628,6 +20764,15 @@
     "release_date": "2026-10-01",
     "languages": [
       "English"
+    ]
+  },
+  {
+    "id": "Q141610937",
+    "title": "Traces of Justice",
+    "original_title": "神探之痕迹",
+    "release_date": "2026-10-01",
+    "languages": [
+      "Chinese"
     ]
   },
   {

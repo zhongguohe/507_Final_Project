@@ -1,9 +1,9 @@
 """Rebuild the frozen film sample from Wikidata's CC0 structured statements.
 
 Run with Python 3 from any directory. Requires internet access only for refresh.
-The snapshot includes films with at least ten Wikimedia sitelinks, an English
-display label, a named original language, and an exact release day. It is a
-sample of cataloged films, not an exhaustive list of releases.
+The main sample requires ten Wikimedia sitelinks, an English display label,
+a named original language, and an exact release day. A curated 2026 Chinese-
+language selection adds films from the mainland, Hong Kong and Taiwan.
 """
 
 import json
@@ -21,6 +21,15 @@ AS_OF = date(2026, 12, 11)
 OUTPUT = Path(__file__).resolve().parents[1] / "data" / "recent_movies.json"
 ENDPOINT = "https://query.wikidata.org/sparql"
 USER_AGENT = "SI507FilmCatalog/1.0 (https://github.com/zhongguohe/507_Final_Project)"
+
+# Frozen selection of Chinese-language 2026 releases identified by Wikidata
+# original language, country of origin, date, film type and IMDb title ID.
+CHINESE_2026_IDS = (
+    "Q139679997", "Q130301952", "Q138315492", "Q140316382",
+    "Q140967593", "Q138843691", "Q136691769", "Q137711426",
+    "Q139595861", "Q132730795", "Q140264326", "Q140440648",
+    "Q141610937", "Q138281628", "Q141258832", "Q141446863",
+)
 
 
 def query(sparql):
@@ -103,6 +112,32 @@ def build_records(rows):
         }
 
 
+def chinese_selection():
+    """Use an item’s Chinese label when its original-title statement is missing."""
+    values = " ".join(f"wd:{film_id}" for film_id in CHINESE_2026_IDS)
+    rows = query("""
+        SELECT ?film ?name WHERE {
+            VALUES ?film { """ + values + """ }
+            ?film rdfs:label ?name .
+            FILTER(LANG(?name) IN ("zh", "zh-hans", "zh-hant"))
+        }
+    """)
+    names = defaultdict(dict)
+    for row in rows:
+        film_id = row["film"]["value"].rsplit("/", 1)[1]
+        name = row["name"]
+        names[film_id][name["xml:lang"]] = name["value"]
+    for film in build_records(fetch_details(CHINESE_2026_IDS)):
+        if date.fromisoformat(film["release_date"]).year != 2026:
+            continue
+        if not film["original_title"]:
+            labels = names[film["id"]]
+            film["original_title"] = next(
+                (labels[tag] for tag in ("zh-hans", "zh", "zh-hant") if tag in labels), None
+            )
+        yield film
+
+
 def main():
     ids = set()
     for year in range(START.year, AS_OF.year + 1):
@@ -113,6 +148,9 @@ def main():
         records.extend(build_records(fetch_details(ids[offset:offset + 100])))
     if not records:
         raise RuntimeError("Wikidata returned no qualifying films")
+    by_id = {film["id"]: film for film in records}
+    by_id.update((film["id"], film) for film in chinese_selection())
+    records = list(by_id.values())
     records.sort(key=lambda film: (film["release_date"], film["id"]))
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
     temporary = OUTPUT.with_suffix(".tmp")

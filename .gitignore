@@ -1,0 +1,4 @@
+# Optional private-use rating dataset. Do not publish this directory.
+/.local-data/
+__pycache__/
+/.pytest_cache/
