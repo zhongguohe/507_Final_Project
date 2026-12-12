@@ -6,6 +6,7 @@ import sys
 from collections import Counter
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
+from datetime import date, datetime, timedelta, timezone
 from heapq import heappush, heapreplace
 from pathlib import Path
 from unicodedata import combining, normalize
@@ -15,6 +16,8 @@ from load_data import DATA_ARCHIVE, read_records
 
 
 TRAILING_ARTICLE = re.compile(r"^(.+?), (The|An|A)( \(.*\))?$", re.IGNORECASE)
+RELEASE_YEAR = re.compile(r"\(([0-9]{4})\)\s*$")
+UTC_EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
 
 
 @dataclass(frozen=True)
@@ -22,6 +25,7 @@ class Movie:
     """A catalog movie with a unique ID and a nonnegative rating count.
 
     Unrated titles have no averages. Computed averages are between 0.5 and 5.0.
+    Liked ratings are ratings of at least 4.0. Unknown years and dates are None.
     """
 
     movie_id: int
@@ -30,14 +34,19 @@ class Movie:
     rating_count: int
     average_rating: float | None
     weighted_average_rating: float | None = None
+    release_year: int | None = None
+    liked_count: int = 0
+    last_rating_date: date | None = None
 
 
 def load_movies(archive_path: Path = DATA_ARCHIVE) -> list[Movie]:
-    """Join every catalog title to its ordinary and weighted rating totals."""
+    """Join every catalog title to its scores, rating counts, and latest activity."""
     rating_counts = Counter()
     rating_totals = Counter()
     weighted_totals = Counter()
     weight_totals = Counter()
+    liked_counts = Counter()
+    latest_timestamps: dict[int, int] = {}
     movies = []
 
     with ZipFile(archive_path) as archive:
@@ -52,6 +61,14 @@ def load_movies(archive_path: Path = DATA_ARCHIVE) -> list[Movie]:
             rating_totals[movie_id] += rating
             weighted_totals[movie_id] += rating * weight
             weight_totals[movie_id] += weight
+            if rating >= 4.0:
+                liked_counts[movie_id] += 1
+
+            timestamp_text = row.get("timestamp")
+            if timestamp_text and timestamp_text.strip():
+                timestamp = int(timestamp_text)
+                previous = latest_timestamps.get(movie_id, timestamp)
+                latest_timestamps[movie_id] = max(timestamp, previous)
 
         for row in read_records(archive, "movies.csv"):
             movie_id = int(row["movieId"])
@@ -62,6 +79,8 @@ def load_movies(archive_path: Path = DATA_ARCHIVE) -> list[Movie]:
                 average = rating_totals[movie_id] / rating_count
                 weighted_average = weighted_totals[movie_id] / weight_totals[movie_id]
 
+            year = RELEASE_YEAR.search(row["title"])
+            timestamp = latest_timestamps.get(movie_id)
             movies.append(
                 Movie(
                     movie_id=movie_id,
@@ -70,6 +89,12 @@ def load_movies(archive_path: Path = DATA_ARCHIVE) -> list[Movie]:
                     rating_count=rating_count,
                     average_rating=average,
                     weighted_average_rating=weighted_average,
+                    release_year=int(year.group(1)) if year is not None else None,
+                    liked_count=liked_counts[movie_id],
+                    last_rating_date=(
+                        (UTC_EPOCH + timedelta(seconds=timestamp)).date()
+                        if timestamp is not None else None
+                    ),
                 )
             )
 
@@ -109,16 +134,38 @@ def search_movies(movies: Iterable[Movie], query: str) -> list[Movie]:
 
 
 def eligible_movies(
-    movies: Iterable[Movie], genre: str, min_ratings: int
+    movies: Iterable[Movie],
+    genre: str | None,
+    min_ratings: int,
+    *,
+    release_years: tuple[int, int] | None = None,
+    rating_dates: tuple[date, date] | None = None,
 ) -> Iterable[Movie]:
-    """Yield movies in the requested genre that meet the rating threshold."""
-    normalized_genre = genre.strip().casefold()
+    """Yield rated movies meeting the count, genre, and optional inclusive ranges."""
+    normalized_genre = genre.strip().casefold() if genre is not None else None
     return (
         movie
         for movie in movies
         if movie.rating_count > 0
         and movie.rating_count >= min_ratings
-        and any(name.casefold() == normalized_genre for name in movie.genres)
+        and (
+            normalized_genre is None
+            or any(name.casefold() == normalized_genre for name in movie.genres)
+        )
+        and (
+            release_years is None
+            or (
+                movie.release_year is not None
+                and release_years[0] <= movie.release_year <= release_years[1]
+            )
+        )
+        and (
+            rating_dates is None
+            or (
+                movie.last_rating_date is not None
+                and rating_dates[0] <= movie.last_rating_date <= rating_dates[1]
+            )
+        )
     )
 
 
@@ -134,6 +181,35 @@ def weighted_ranking_key(movie: Movie) -> tuple[float, int, int]:
     if movie.weighted_average_rating is None:
         raise ValueError("Movie must have a computed weighted average")
     return movie.weighted_average_rating, movie.rating_count, -movie.movie_id
+
+
+def _chronological_key(
+    movie: Movie, value: int | date | None, *, oldest_first: bool = False
+) -> tuple[float, int, int]:
+    """Prioritize known years or dates in the requested direction, then break ties."""
+    if isinstance(value, date):
+        value = value.toordinal()
+    if value is None:
+        priority = float("-inf")
+    else:
+        priority = -value if oldest_first else value
+    return priority, movie.rating_count, -movie.movie_id
+
+
+RANKING_KEYS: dict[str, Callable[[Movie], tuple[float, int, int]]] = {
+    "highest_average": ranking_key,
+    "most_liked": lambda movie: (movie.liked_count, movie.rating_count, -movie.movie_id),
+    "most_rated": lambda movie: (movie.rating_count, movie.rating_count, -movie.movie_id),
+    "weighted": weighted_ranking_key,
+    "oldest_release": lambda movie: _chronological_key(
+        movie, movie.release_year, oldest_first=True
+    ),
+    "newest_release": lambda movie: _chronological_key(movie, movie.release_year),
+    "oldest_activity": lambda movie: _chronological_key(
+        movie, movie.last_rating_date, oldest_first=True
+    ),
+    "newest_activity": lambda movie: _chronological_key(movie, movie.last_rating_date),
+}
 
 
 def rank_top_movies(

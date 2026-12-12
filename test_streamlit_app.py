@@ -1,5 +1,6 @@
 """Verify the three MovieLens exploration views through Streamlit widgets."""
 
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -25,6 +26,60 @@ def test_recommendation_view_returns_same_movies_when_algorithm_switches(app: Ap
 
     assert not app.exception
     assert app.dataframe[0].value.equals(full_sort)
+
+
+@pytest.mark.parametrize(
+    ("sort_by", "column", "expected_first_three"),
+    [
+        ("Most rated", "Ratings", [278, 251, 238]),
+        ("Highest weighted rating", "Movie", [
+            "Star Wars: Episode V - The Empire Strikes Back (1980)",
+            "Star Wars: Episode IV - A New Hope (1977)",
+            "Inception (2010)",
+        ]),
+        ("Earliest release", "Release year", [1968, 1971, 1977]),
+        ("Latest release", "Release year", [2010, 2008, 2006]),
+        ("Least recently rated", "Last rating date (UTC)", [
+            "2018-01-05", "2018-02-21", "2018-05-05",
+        ]),
+        ("Most recently rated", "Last rating date (UTC)", [
+            "2018-09-17", "2018-09-17", "2018-09-17",
+        ]),
+    ],
+)
+def test_sort_control_ranks_the_default_scifi_selection(
+    app: AppTest, sort_by, column, expected_first_three
+):
+    app.selectbox(key="sort_by").set_value(sort_by).run()
+    assert not app.exception
+    results = app.dataframe[0].value
+    assert results[column].head(3).tolist() == expected_first_three
+
+
+def test_most_liked_with_inclusive_release_and_rating_date_filters(app: AppTest):
+    app.selectbox(key="sort_by").set_value("Most liked (4+ stars)")
+    app.checkbox(key="filter_release_year").check()
+    app.checkbox(key="filter_rating_date").check().run()
+
+    app.slider(key="release_year_range").set_range(1993, 1998)
+    app.date_input(key="last_rating_range").set_value(
+        (date(2018, 8, 10), date(2018, 8, 18))
+    ).run()
+
+    assert not app.exception
+    results = app.dataframe[0].value
+    assert results["Movie"].tolist() == [
+        "Jurassic Park (1993)", "Truman Show, The (1998)", "Stargate (1994)",
+    ]
+    assert results["4+ star ratings"].tolist() == [145, 78, 53]
+    assert results["Release year"].tolist() == [1993, 1998, 1994]
+    assert results["Last rating date (UTC)"].tolist() == [
+        "2018-08-11", "2018-08-10", "2018-08-18",
+    ]
+
+    app.selectbox(key="algorithm").set_value("Bounded min-heap").run()
+    assert not app.exception
+    assert app.dataframe[0].value.equals(results)
 
 
 def test_comparison_view_shows_movies_entering_and_leaving_top_five(app: AppTest):

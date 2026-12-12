@@ -19,6 +19,10 @@ Use the sidebar to navigate among the three pages.
 2. **Compare rankings.** Use **Sci-Fi**, **100** ratings, and **K = 5** again. The table shows rank movement and marks movies that entered or left the Top 5 after weighting. *Inception* enters and *Eternal Sunshine of the Spotless Mind* leaves.
 3. **Search titles.** Enter `The Matrix`, then select `Matrix, The (1999)` from the matches to see its genres, MovieLens ID, rating count, and both averages.
 
+In **Top K recommendations**, use **Sort by** to choose the order. **Most liked (4+ stars)** counts ratings of at least four stars. **Most rated** counts ratings at any score. You can also use either average, release year, or last rating date. Choose **All genres** for a catalog-wide ranking. The **Algorithm** control selects how the app finds the Top K for the chosen order.
+
+Open **Date filters** on either ranking page to select an inclusive release-year range or a range for each film's last recorded MovieLens rating in UTC. For example, choose release years **1990–1999** and sort by **Most liked (4+ stars)**. The rating-date filter chooses eligible films, and scores still use each film's full rating history.
+
 ## Get movie recommendations
 
 ```sh

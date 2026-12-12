@@ -35,3 +35,7 @@ I kept the same filters, ordering rules, and command-line commands so that the t
 ## December 11, 2026 | Streamlit visual redesign
 
 I wanted a cinema-inspired look for MovieLens Explorer. I used AI to help design the CSS, refine the interface layout, and find a cinema photo. I used a dark sidebar and warm colors to connect the photo and the data views, and credited the photographer in the README.
+
+## December 11, 2026 | Ranking choices and date filters
+
+I wanted to explore favorite movies, older releases, and recent rating activity with different ranking criteria. I used AI to help add the ranking controls and tests. I separated the criterion from the sorting algorithm and used the number of ratings of four stars or higher as the measure of how many people liked a movie. I added separate filters for release year and last recorded rating date because those dates describe different events.

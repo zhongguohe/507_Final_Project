@@ -1,6 +1,7 @@
 """Streamlit interface for the MovieLens ranking and search workflows."""
 
 from base64 import b64encode
+from datetime import date
 from pathlib import Path
 from zipfile import BadZipFile
 
@@ -8,6 +9,7 @@ import streamlit as st
 
 from recommend import (
     Movie,
+    RANKING_KEYS,
     compare_weighting,
     eligible_movies,
     format_score,
@@ -19,6 +21,25 @@ from recommend import (
 
 VIEWS = ("Top K recommendations", "Compare rankings", "Search titles")
 ALGORITHMS = {"Full sort": "sort", "Bounded min-heap": "heap"}
+RANKING_CHOICES = {
+    "Highest average rating": "highest_average",
+    "Most liked (4+ stars)": "most_liked",
+    "Most rated": "most_rated",
+    "Highest weighted rating": "weighted",
+    "Earliest release": "oldest_release",
+    "Latest release": "newest_release",
+    "Least recently rated": "oldest_activity",
+    "Most recently rated": "newest_activity",
+}
+RANKING_NOTES = {
+    "most_liked": "Ranked by the number of ratings of four stars or higher.",
+    "most_rated": "Ranked by the number of ratings at any score.",
+    "weighted": "Ranked by average score with more weight for frequent raters.",
+    "oldest_release": "Earlier release years come first.",
+    "newest_release": "Later release years come first.",
+    "oldest_activity": "Movies whose last recorded rating was earliest come first.",
+    "newest_activity": "Movies whose last recorded rating was latest come first.",
+}
 ASSETS = Path(__file__).with_name("assets")
 
 
@@ -53,44 +74,102 @@ def show_intro(movies: tuple[Movie, ...]):
     )
 
 
-def ranking_filters(movies: tuple[Movie, ...]) -> tuple[str, int, int, str]:
-    """Collect the same filter and algorithm inputs for either ranking view."""
-    genres = sorted({genre for movie in movies for genre in movie.genres})
+def ranking_filters(
+    movies: tuple[Movie, ...], *, compare: bool
+) -> tuple[str | None, int, int, str, str]:
+    """Collect ranking inputs, with the scoring rule fixed for the comparison."""
+    genres = ["All genres", *sorted({genre for movie in movies for genre in movie.genres})]
+    widths = [1.2, 1.2, 0.8, 1.4] if compare else [1.1, 1.05, 0.7, 1.7, 1.35]
     with st.container(key="query_controls", border=True):
-        genre_column, ratings_column, limit_column, algorithm_column = st.columns(
-            [1.2, 1.2, 0.8, 1.4]
-        )
-        genre = genre_column.selectbox(
+        columns = st.columns(widths)
+        genre = columns[0].selectbox(
             "Genre", genres, index=genres.index("Sci-Fi"), key="genre"
         )
-        minimum = ratings_column.number_input(
+        minimum = columns[1].number_input(
             "Minimum ratings", min_value=0, value=100, step=1, key="min_ratings"
         )
-        k = limit_column.number_input(
+        k = columns[2].number_input(
             "Top K", min_value=1, value=5, step=1, key="k"
         )
-        algorithm_label = algorithm_column.selectbox(
-            "Ranking method", tuple(ALGORITHMS), key="algorithm"
+        order = "highest_average"
+        if not compare:
+            criterion = columns[3].selectbox(
+                "Sort by", tuple(RANKING_CHOICES), key="sort_by",
+                help="Choose what determines a movie's rank.",
+            )
+            order = RANKING_CHOICES[criterion]
+        algorithm_label = columns[-1].selectbox(
+            "Algorithm", tuple(ALGORITHMS), key="algorithm",
+            help="Both algorithms return the same ranking for the selected criterion.",
         )
-    return genre, minimum, k, ALGORITHMS[algorithm_label]
+    genre_filter = None if genre == "All genres" else genre
+    return genre_filter, minimum, k, ALGORITHMS[algorithm_label], order
 
 
-def show_top_movies(candidates: list[Movie], k: int, algorithm: str):
-    """Show the ordinary-average Top K and the size of its candidate set."""
-    results = rank_top_movies(candidates, k, algorithm)
+def date_filters(
+    movies: tuple[Movie, ...],
+) -> tuple[tuple[int, int] | None, tuple[date, date] | None] | None:
+    """Collect optional date ranges, pausing results after a partial selection."""
+    years = None
+    dates = None
+    with st.expander("Date filters"):
+        year_column, rating_column = st.columns(2)
+        if year_column.checkbox("Filter by release year", key="filter_release_year"):
+            known_years = [movie.release_year for movie in movies if movie.release_year is not None]
+            first_year, last_year = min(known_years), max(known_years)
+            years = year_column.slider(
+                "Release year range", first_year, last_year, (first_year, last_year),
+                key="release_year_range",
+                help="Uses known release years from the MovieLens catalog.",
+            )
+        if rating_column.checkbox("Filter by last rating date", key="filter_rating_date"):
+            known_dates = [
+                movie.last_rating_date for movie in movies if movie.last_rating_date is not None
+            ]
+            first_day, last_day = min(known_dates), max(known_dates)
+            selected = rating_column.date_input(
+                "Last rating date range (UTC)", (first_day, last_day),
+                min_value=first_day, max_value=last_day, key="last_rating_range",
+                help="Uses the last user rating recorded for each movie. Scores still use all its ratings.",
+            )
+            if len(selected) != 2:
+                rating_column.info("Choose both a start and an end date.")
+                return None
+            dates = selected
+    return years, dates
+
+
+def show_top_movies(
+    candidates: list[Movie], k: int, algorithm: str, order: str, *,
+    show_year: bool, show_rating_date: bool,
+):
+    """Show the chosen Top K and the fields used to rank or filter it."""
+    results = rank_top_movies(candidates, k, algorithm, key=RANKING_KEYS[order])
     st.html(
         f'<div class="result-context"><strong>{len(results):,}</strong> shown from '
         f'{len(candidates):,} eligible movies</div>'
     )
-    rows = [
-        {
+    if order in RANKING_NOTES:
+        st.caption(RANKING_NOTES[order])
+    rows = []
+    for rank, movie in enumerate(results, 1):
+        row = {
             "Rank": rank,
             "Movie": movie.title,
             "Average rating": movie.average_rating,
             "Ratings": movie.rating_count,
         }
-        for rank, movie in enumerate(results, 1)
-    ]
+        if order == "most_liked":
+            row["4+ star ratings"] = movie.liked_count
+        if order == "weighted":
+            row["Weighted average"] = movie.weighted_average_rating
+        if show_year:
+            row["Release year"] = movie.release_year
+        if show_rating_date:
+            row["Last rating date (UTC)"] = (
+                movie.last_rating_date.isoformat() if movie.last_rating_date else "Unknown"
+            )
+        rows.append(row)
     st.dataframe(
         rows,
         hide_index=True,
@@ -98,6 +177,8 @@ def show_top_movies(candidates: list[Movie], k: int, algorithm: str):
             "Movie": st.column_config.TextColumn(width="large"),
             "Average rating": st.column_config.NumberColumn(format="%.3f"),
             "Ratings": st.column_config.NumberColumn(format="%d"),
+            "Weighted average": st.column_config.NumberColumn(format="%.3f"),
+            "Release year": st.column_config.NumberColumn(format="%d"),
         },
     )
 
@@ -188,6 +269,8 @@ def show_search(movies: tuple[Movie, ...]):
     with st.container(key="title_details", border=True):
         st.subheader(movie.title)
         st.caption(f"MovieLens ID {movie.movie_id} · {', '.join(movie.genres)}")
+        last_rating = movie.last_rating_date.isoformat() if movie.last_rating_date else "N/A"
+        st.caption(f"Release year {movie.release_year or 'Unknown'} · Last rating (UTC) {last_rating}")
         ratings, ordinary, weighted = st.columns(3)
         ratings.metric("Ratings", f"{movie.rating_count:,}", border=True)
         ordinary.metric("Ordinary average", format_score(movie.average_rating), border=True)
@@ -217,16 +300,27 @@ def main():
         show_search(movies)
         return
 
-    if view == "Compare rankings":
+    compare = view == "Compare rankings"
+    if compare:
         st.write("Compare equal-weight ratings with scores that give frequent raters more influence.")
-    genre, minimum, k, algorithm = ranking_filters(movies)
-    candidates = list(eligible_movies(movies, genre, minimum))
+    genre, minimum, k, algorithm, order = ranking_filters(movies, compare=compare)
+    ranges = date_filters(movies)
+    if ranges is None:
+        return
+    years, dates = ranges
+    candidates = list(
+        eligible_movies(movies, genre, minimum, release_years=years, rating_dates=dates)
+    )
     if not candidates:
-        st.info("No rated movies match these filters. Try a lower minimum or another genre.")
-    elif view == "Compare rankings":
+        st.info("No rated movies match these filters. Try a wider date range or a lower rating minimum.")
+    elif compare:
         show_comparison(candidates, k, algorithm)
     else:
-        show_top_movies(candidates, k, algorithm)
+        show_top_movies(
+            candidates, k, algorithm, order,
+            show_year=years is not None or order.endswith("_release"),
+            show_rating_date=dates is not None or order.endswith("_activity"),
+        )
 
 
 if __name__ == "__main__":
