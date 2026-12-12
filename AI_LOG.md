@@ -39,3 +39,7 @@ I wanted a cinema-inspired look for MovieLens Explorer. I used AI to help design
 ## December 11, 2026 | Ranking choices and date filters
 
 I wanted to explore favorite movies, older releases, and recent rating activity with different ranking criteria. I used AI to help add the ranking controls and tests. I separated the criterion from the sorting algorithm and used the number of ratings of four stars or higher as the measure of how many people liked a movie. I added separate filters for release year and last recorded rating date because those dates describe different events.
+
+## December 11, 2026 | Recent and international releases
+
+I wanted to explore films released after the MovieLens ratings archive ends and to filter by original language. I used AI to help source and verify a small Wikidata snapshot and add a separate catalog view. I kept the MovieLens rating calculations tied to their original data and used the new catalog for release dates, original languages, and title lookup.

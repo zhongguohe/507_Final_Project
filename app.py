@@ -7,6 +7,7 @@ from zipfile import BadZipFile
 
 import streamlit as st
 
+from recent_catalog import filter_films, load_catalog
 from recommend import (
     Movie,
     RANKING_KEYS,
@@ -19,7 +20,9 @@ from recommend import (
 )
 
 
-VIEWS = ("Top K recommendations", "Compare rankings", "Search titles")
+VIEWS = (
+    "Top K recommendations", "Compare rankings", "Search titles", "International & recent films"
+)
 ALGORITHMS = {"Full sort": "sort", "Bounded min-heap": "heap"}
 RANKING_CHOICES = {
     "Highest average rating": "highest_average",
@@ -40,6 +43,11 @@ RANKING_NOTES = {
     "oldest_activity": "Movies whose last recorded rating was earliest come first.",
     "newest_activity": "Movies whose last recorded rating was latest come first.",
 }
+CATALOG_ORDER = {
+    "Latest releases": "latest",
+    "Earliest releases": "earliest",
+    "Title A–Z": "title",
+}
 ASSETS = Path(__file__).with_name("assets")
 
 
@@ -56,6 +64,12 @@ def cinema_image_url() -> str:
     return f"data:image/jpeg;base64,{encoded}"
 
 
+@st.cache_resource
+def international_catalog():
+    """Load the independent film metadata snapshot once per app process."""
+    return load_catalog()
+
+
 def show_intro(movies: tuple[Movie, ...]):
     """Show the catalog title, purpose, and dataset size."""
     ratings = sum(movie.rating_count for movie in movies)
@@ -64,10 +78,10 @@ def show_intro(movies: tuple[Movie, ...]):
         <header class="movie-hero">
             <img src="{cinema_image_url()}" alt="">
             <h1>MovieLens Explorer</h1>
-            <p>Find highly rated films and see how different scoring rules change the rankings.</p>
+            <p>Find highly rated films, compare scoring rules, and explore recent releases by original language.</p>
             <div class="movie-hero__stats">
-                <span><strong>{len(movies):,}</strong> movies</span>
-                <span><strong>{ratings:,}</strong> ratings</span>
+                <span><strong>{len(movies):,}</strong> MovieLens movies</span>
+                <span><strong>{ratings:,}</strong> MovieLens ratings</span>
             </div>
         </header>
         """
@@ -277,6 +291,61 @@ def show_search(movies: tuple[Movie, ...]):
         weighted.metric("Weighted average", format_score(movie.weighted_average_rating), border=True)
 
 
+def show_international_catalog():
+    """Browse the recent snapshot by its release dates and original languages."""
+    films = international_catalog()
+    first = min(film.release_date.year for film in films)
+    last = max(film.release_date.year for film in films)
+    languages = sorted({language for film in films for language in film.languages}, key=str.casefold)
+    st.write(
+        f"Explore {len(films):,} films with recorded releases from {first} to {last}. "
+        "Wikidata provides the earliest recorded release dates and original languages."
+    )
+    with st.container(key="query_controls", border=True):
+        language_column, year_column, order_column = st.columns([1, 1.4, 1])
+        language = language_column.selectbox(
+            "Original language", ["All languages", *languages], key="recent_language"
+        )
+        years = year_column.slider(
+            "Release years", first, last, (first, last), key="recent_years"
+        )
+        order = order_column.selectbox(
+            "Sort by", tuple(CATALOG_ORDER), key="recent_order"
+        )
+        query = st.text_input(
+            "Search title or original title", key="recent_query",
+            placeholder="Enter a film title",
+        )
+    matches = filter_films(
+        films,
+        language=None if language == "All languages" else language,
+        years=years,
+        query=query,
+        order=CATALOG_ORDER[order],
+    )
+    if not matches:
+        st.info("No films match those filters. Try a wider year range or another language.")
+        return
+    st.caption(f"{len(matches):,} matching films · Wikidata catalog")
+    st.dataframe(
+        [
+            {
+                "Title": film.title,
+                "Original title": film.original_title or "",
+                "Release date": film.release_date,
+                "Original languages": ", ".join(film.languages),
+                "Source": f"https://www.wikidata.org/wiki/{film.id}",
+            }
+            for film in matches
+        ],
+        hide_index=True,
+        column_config={
+            "Release date": st.column_config.DateColumn("Recorded release", format="YYYY-MM-DD"),
+            "Source": st.column_config.LinkColumn(display_text="Wikidata"),
+        },
+    )
+
+
 def main():
     """Render the active MovieLens exploration view."""
     st.set_page_config(page_title="MovieLens Explorer", layout="wide")
@@ -290,12 +359,15 @@ def main():
     with st.sidebar:
         st.html(
             '<div class="sidebar-brand"><strong>MovieLens</strong>'
-            '<span>Latest Small · GroupLens Research</span></div>'
+            '<span>MovieLens ratings and Wikidata films</span></div>'
         )
         view = st.radio("Explore", VIEWS, key="view")
 
     show_intro(movies)
     st.header(view)
+    if view == "International & recent films":
+        show_international_catalog()
+        return
     if view == "Search titles":
         show_search(movies)
         return
@@ -303,6 +375,11 @@ def main():
     compare = view == "Compare rankings"
     if compare:
         st.write("Compare equal-weight ratings with scores that give frequent raters more influence.")
+    else:
+        st.caption(
+            "MovieLens Latest Small contains ratings through 2018. "
+            "Open International & recent films to browse newer releases by language."
+        )
     genre, minimum, k, algorithm, order = ranking_filters(movies, compare=compare)
     ranges = date_filters(movies)
     if ranges is None:
