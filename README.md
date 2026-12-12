@@ -71,3 +71,5 @@ python -m pytest
 The original archive includes the dataset description and usage license in `ml-latest-small/README.txt`. [MovieLens Latest Small, GroupLens Research](https://grouplens.org/datasets/movielens/latest/).
 
 F. Maxwell Harper and Joseph A. Konstan (2015). [The MovieLens Datasets: History and Context](https://doi.org/10.1145/2827872).
+
+The Streamlit banner uses [Felix Mooneeram's cinema photograph](https://unsplash.com/photos/red-cinema-chair-evlkOfkQ5rE), provided under the [Unsplash License](https://unsplash.com/license).

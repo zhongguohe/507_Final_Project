@@ -31,3 +31,7 @@ I used AI to help implement and test the search and draft `SPEC.md`. I kept the 
 I added a Streamlit interface with three views for Top K recommendations, ordinary and activity-weighted rankings, and title search with movie details. I used AI to help build the interface, share the ranking and search logic with the command line, and write interface tests.
 
 I kept the same filters, ordering rules, and command-line commands so that the two interfaces explore the same data. I chose to show which movies enter or leave the weighted Top K and used the Sci-Fi example and The Matrix to check the results.
+
+## December 11, 2026 | Streamlit visual redesign
+
+I wanted a cinema-inspired look for MovieLens Explorer. I used AI to help design the CSS, refine the interface layout, and find a cinema photo. I used a dark sidebar and warm colors to connect the photo and the data views, and credited the photographer in the README.

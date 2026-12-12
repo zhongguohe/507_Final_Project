@@ -1,5 +1,7 @@
 """Streamlit interface for the MovieLens ranking and search workflows."""
 
+from base64 import b64encode
+from pathlib import Path
 from zipfile import BadZipFile
 
 import streamlit as st
@@ -17,6 +19,7 @@ from recommend import (
 
 VIEWS = ("Top K recommendations", "Compare rankings", "Search titles")
 ALGORITHMS = {"Full sort": "sort", "Bounded min-heap": "heap"}
+ASSETS = Path(__file__).with_name("assets")
 
 
 @st.cache_resource
@@ -25,31 +28,60 @@ def catalog() -> tuple[Movie, ...]:
     return tuple(load_movies())
 
 
+@st.cache_data(show_spinner=False)
+def cinema_image_url() -> str:
+    """Embed the bundled photograph so the interface works offline."""
+    encoded = b64encode((ASSETS / "cinema.jpg").read_bytes()).decode("ascii")
+    return f"data:image/jpeg;base64,{encoded}"
+
+
+def show_intro(movies: tuple[Movie, ...]):
+    """Show the catalog title, purpose, and dataset size."""
+    ratings = sum(movie.rating_count for movie in movies)
+    st.html(
+        f"""
+        <header class="movie-hero">
+            <img src="{cinema_image_url()}" alt="">
+            <h1>MovieLens Explorer</h1>
+            <p>Find highly rated films and see how different scoring rules change the rankings.</p>
+            <div class="movie-hero__stats">
+                <span><strong>{len(movies):,}</strong> movies</span>
+                <span><strong>{ratings:,}</strong> ratings</span>
+            </div>
+        </header>
+        """
+    )
+
+
 def ranking_filters(movies: tuple[Movie, ...]) -> tuple[str, int, int, str]:
     """Collect the same filter and algorithm inputs for either ranking view."""
     genres = sorted({genre for movie in movies for genre in movie.genres})
-    genre_column, ratings_column, limit_column, algorithm_column = st.columns(
-        [1.2, 1.2, 0.8, 1.4]
-    )
-    genre = genre_column.selectbox(
-        "Genre", genres, index=genres.index("Sci-Fi"), key="genre"
-    )
-    minimum = ratings_column.number_input(
-        "Minimum ratings", min_value=0, value=100, step=1, key="min_ratings"
-    )
-    k = limit_column.number_input(
-        "Top K", min_value=1, value=5, step=1, key="k"
-    )
-    algorithm_label = algorithm_column.selectbox(
-        "Ranking method", tuple(ALGORITHMS), key="algorithm"
-    )
+    with st.container(key="query_controls", border=True):
+        genre_column, ratings_column, limit_column, algorithm_column = st.columns(
+            [1.2, 1.2, 0.8, 1.4]
+        )
+        genre = genre_column.selectbox(
+            "Genre", genres, index=genres.index("Sci-Fi"), key="genre"
+        )
+        minimum = ratings_column.number_input(
+            "Minimum ratings", min_value=0, value=100, step=1, key="min_ratings"
+        )
+        k = limit_column.number_input(
+            "Top K", min_value=1, value=5, step=1, key="k"
+        )
+        algorithm_label = algorithm_column.selectbox(
+            "Ranking method", tuple(ALGORITHMS), key="algorithm"
+        )
     return genre, minimum, k, ALGORITHMS[algorithm_label]
 
 
 def show_top_movies(candidates: list[Movie], k: int, algorithm: str):
     """Show the ordinary-average Top K and the size of its candidate set."""
     results = rank_top_movies(candidates, k, algorithm)
-    st.caption(f"{len(results):,} shown from {len(candidates):,} eligible movies.")
+    st.html(
+        f'<div class="result-context"><strong>{len(results):,}</strong> shown from '
+        f'{len(candidates):,} eligible movies</div>'
+    )
     rows = [
         {
             "Rank": rank,
@@ -153,19 +185,19 @@ def show_search(movies: tuple[Movie, ...]):
         )
         movie = by_id[movie_id]
 
-    with st.container(border=True):
+    with st.container(key="title_details", border=True):
         st.subheader(movie.title)
         st.caption(f"MovieLens ID {movie.movie_id} · {', '.join(movie.genres)}")
         ratings, ordinary, weighted = st.columns(3)
-        ratings.metric("Ratings", f"{movie.rating_count:,}")
-        ordinary.metric("Ordinary average", format_score(movie.average_rating))
-        weighted.metric("Weighted average", format_score(movie.weighted_average_rating))
+        ratings.metric("Ratings", f"{movie.rating_count:,}", border=True)
+        ordinary.metric("Ordinary average", format_score(movie.average_rating), border=True)
+        weighted.metric("Weighted average", format_score(movie.weighted_average_rating), border=True)
 
 
 def main():
     """Render the active MovieLens exploration view."""
     st.set_page_config(page_title="MovieLens Explorer", layout="wide")
-    st.title("MovieLens Explorer")
+    st.html(ASSETS / "interface.css")
     try:
         movies = catalog()
     except (FileNotFoundError, BadZipFile):
@@ -173,17 +205,18 @@ def main():
         return
 
     with st.sidebar:
+        st.html(
+            '<div class="sidebar-brand"><strong>MovieLens</strong>'
+            '<span>Latest Small · GroupLens Research</span></div>'
+        )
         view = st.radio("Explore", VIEWS, key="view")
-        st.divider()
-        st.caption("MovieLens Latest Small · GroupLens Research")
-        st.caption(f"{len(movies):,} movies · {sum(movie.rating_count for movie in movies):,} ratings")
 
+    show_intro(movies)
+    st.header(view)
     if view == "Search titles":
-        st.header(view)
         show_search(movies)
         return
 
-    st.header(view)
     if view == "Compare rankings":
         st.write("Compare equal-weight ratings with scores that give frequent raters more influence.")
     genre, minimum, k, algorithm = ranking_filters(movies)
