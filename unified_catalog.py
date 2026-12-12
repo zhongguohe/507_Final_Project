@@ -182,6 +182,57 @@ def build_unified_catalog(
     return tuple(entries)
 
 
+def film_score(film: UnifiedFilm, *, weighted: bool = False) -> float | None:
+    """Average the available source scores on the MovieLens five-star scale."""
+    scores = []
+    if film.movie is not None:
+        score = film.movie.average_rating
+        if weighted and film.movie.weighted_average_rating is not None:
+            score = film.movie.weighted_average_rating
+        if score is not None:
+            scores.append(score)
+    if film.imdb_rating is not None:
+        scores.append(film.imdb_rating / 2)
+    return sum(scores) / len(scores) if scores else None
+
+
+def score_sources(film: UnifiedFilm) -> str:
+    """Identify which providers contributed to the combined score."""
+    has_movielens = film.movie is not None and film.movie.average_rating is not None
+    if film.imdb_rating is not None:
+        return "MovieLens + IMDb" if has_movielens else "IMDb"
+    return "MovieLens" if has_movielens else "None"
+
+
+def ranking_catalog(films: tuple[UnifiedFilm, ...]) -> tuple[list[Movie], dict[int, UnifiedFilm]]:
+    """Present the combined scores to the existing Top K algorithms."""
+    last_movielens_id = max((film.movie.movie_id for film in films if film.movie), default=0)
+    candidates = []
+    sources = {}
+    for film in films:
+        movie = film.movie
+        if movie is not None:
+            rank_id = movie.movie_id
+        else:
+            assert film.film is not None
+            rank_id = last_movielens_id + int(film.film.id[1:])
+        sources[rank_id] = film
+        candidates.append(
+            Movie(
+                movie_id=rank_id,
+                title=film.title,
+                genres=movie.genres if movie is not None else (),
+                rating_count=max(movie.rating_count if movie is not None else 0, film.imdb_votes or 0),
+                average_rating=film_score(film),
+                weighted_average_rating=film_score(film, weighted=True),
+                release_year=film.release_year,
+                liked_count=movie.liked_count if movie is not None else 0,
+                last_rating_date=movie.last_rating_date if movie is not None else None,
+            )
+        )
+    return candidates, sources
+
+
 def _matches_title(entry: UnifiedFilm, fragment: str) -> bool:
     """Check source titles and the existing MovieLens leading-article alias."""
     movie_title = entry.movie.title if entry.movie is not None else ""

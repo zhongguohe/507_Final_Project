@@ -1,6 +1,6 @@
 # MovieLens Movie Rankings
 
-SI 507 capstone project. The Streamlit app and command-line program rank MovieLens movies, compare ordinary and activity-weighted ratings, and look up movie details by title. Streamlit combines MovieLens and recent international titles for search and can rank the combined catalog using a local IMDb ratings file.
+SI 507 capstone project. Streamlit ranks a single catalog of MovieLens and recent international films, compares scoring rules, and looks up titles. The command-line program explores the bundled MovieLens data.
 
 ## Setup and data
 
@@ -13,26 +13,22 @@ python -m pip install -r requirements.txt
 python -m streamlit run app.py
 ```
 
-Use the sidebar to switch between the MovieLens rating tools and the international film catalog.
+Use the sidebar to choose an explorer view.
 
-1. **Top K recommendations.** Set the genre to **Sci-Fi**, the minimum rating count to **100**, and K to **5**. Switch the algorithm between full sorting and the min-heap to see that the order stays the same.
-2. **Compare rankings.** Use **Sci-Fi**, **100** ratings, and **K = 5** again. The table shows rank movement and marks movies that entered or left the Top 5 after weighting. *Inception* enters and *Eternal Sunshine of the Spotless Mind* leaves.
-3. **Search titles.** Enter `The Matrix`, then select `Matrix, The (1999)` from the matches to see its genres, MovieLens ID, rating count, and both averages.
-4. **International & recent films.** Choose an original language and a release-year range, or search using a display or original title. Sort by release date or title. The bundled Wikidata snapshot covers a selection of 2019–2026 films and includes a source link for every record.
+1. **Top K recommendations.** Start with **All genres** and the default minimum of **25** ratings. With the optional IMDb file loaded, choose **Chinese languages**, open **Date filters**, turn on **Filter by release year**, and set both ends of **Release year range** to **2026**. Select **Highest combined rating**. Switch between **Full sort** and **Bounded min-heap** to check that the order stays the same.
+2. **Compare rankings.** Rank one set of films using the ordinary combined score and again after weighting the MovieLens component by user activity. The table shows which films moved, entered, or left the Top K.
+3. **Search titles.** Search for `The Matrix`, `给阿嬷的情书`, or `Dear You`. Choose a match to see the combined score and open the source details to inspect each provider's score and rating count. Titles with no score remain searchable and show `N/A`.
+4. **International & recent films.** Browse the 2019–2026 Wikidata snapshot by original language, release year, or title.
 
-In **Top K recommendations**, use **Sort by** to choose the order. **Most liked (4+ stars)** counts ratings of at least four stars. **Most rated** counts ratings at any score. You can also use either average, release year, or last rating date. Choose **All genres** for a catalog-wide ranking. The **Algorithm** control selects how the app finds the Top K for the chosen order.
+Both ranking views let you use a MovieLens genre, an original language, and inclusive date ranges. **All genres** keeps films without a recorded MovieLens genre. **All languages** keeps films without recorded original-language metadata. The **Last rating date range (UTC)** and **Most liked (4+ stars)** use MovieLens ratings. Date filters choose eligible films, and scores use each film's full available rating history.
 
-Open **Date filters** on either ranking page to select an inclusive release-year range or a range for each film's last recorded MovieLens rating in UTC. For example, choose release years **1990–1999** and sort by **Most liked (4+ stars)**. The rating-date filter chooses eligible films, and scores still use each film's full rating history.
+### Combined ratings
 
-## Explore IMDb ratings for the combined catalog
+The app divides the IMDb score by two to put it on the MovieLens five-star scale. When both sources are available, it averages the two scores with equal weight. When only one source is available, the app uses that source's score on the five-star scale. The minimum-rating filter uses the higher count reported by either source because the same person could have rated a film on both platforms. In **Compare rankings**, weighting changes the MovieLens component and leaves the IMDb score fixed.
 
-For personal, non-commercial use on your computer, download the [official IMDb ratings file](https://datasets.imdbws.com/title.ratings.tsv.gz) and save it as `.local-data/title.ratings.tsv.gz` in the repository folder. Keep the file compressed. Streamlit picks up the file on its next rerun. Git ignores the file, and the repository includes only the title IDs and film metadata used for matching. [IMDb non-commercial datasets](https://developer.imdb.com/non-commercial-datasets/) · [IMDb data usage terms](https://help.imdb.com/article/imdb/general-information/can-i-use-imdb-data-in-my-software/G5JTRESSHJBBHTGX)
+### Optional local IMDb file
 
-1. **Top K recommendations.** Select **IMDb ratings**, choose **Chinese languages** under **Original language**, and set both release-year endpoints to **2026**. Choose **Highest IMDb rating**. Adjust **Minimum IMDb votes** to decide how much rating activity a film needs to appear.
-2. **Compare rankings.** Select **IMDb score vs votes** and use the same filters. The two rank columns compare average score and total vote count for the same eligible films. **MovieLens averages** compares ordinary and activity-weighted scores from the bundled data.
-3. **Search titles.** Try `给阿嬷的情书` or `Dear You`. The search includes both catalogs and checks both display and original titles. A detail page can show a MovieLens score out of 5 and an IMDb score out of 10 when both sources have ratings for the same title. Titles without a matching score remain searchable.
-
-Original-language filters use the Wikidata metadata in the snapshot. Films without that metadata are available under **All languages**. The snapshot represents a selection of recent releases, so its rankings reflect the titles covered by the project.
+For personal, non-commercial use on your computer, download the official compressed ratings file and save it as `.local-data/title.ratings.tsv.gz` in the repository folder. Streamlit loads the file on its next rerun. The ratings file stays local and Git ignores it. With the bundled files alone, Streamlit can rank titles with MovieLens scores and search the full combined catalog. [IMDb ratings download](https://datasets.imdbws.com/title.ratings.tsv.gz) · [IMDb non-commercial datasets](https://developer.imdb.com/non-commercial-datasets/) · [IMDb data usage terms](https://help.imdb.com/article/imdb/general-information/can-i-use-imdb-data-in-my-software/G5JTRESSHJBBHTGX)
 
 Information courtesy of IMDb (https://www.imdb.com). Used with permission.
 

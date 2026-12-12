@@ -47,3 +47,7 @@ I wanted to explore films released after the MovieLens ratings archive ends and 
 ## December 11, 2026 | Combined catalog and IMDb ratings
 
 I wanted to check which 2026 Chinese-language films had the highest scores and find the same titles in the comparison and search views. I used AI to help expand the Wikidata snapshot, match titles by their IMDb IDs, add the language and year filters, and test the three views. I kept both rating scales visible in title details and used IMDb vote counts to compare audience participation with score rank. I kept the IMDb ratings file local and published the open film metadata and title IDs with the code.
+
+## December 11, 2026 | One five-star score for both sources
+
+I wanted MovieLens and IMDb titles to appear in the same ranking. I used AI to help implement and test a five-star score that halves the IMDb rating and averages it with the MovieLens score when both exist. I kept the MovieLens activity-weighted comparison by replacing only the MovieLens component in the second ranking. I checked that the Top K view and the title details showed the same result for a 2026 Chinese-language film.

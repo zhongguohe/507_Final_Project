@@ -6,20 +6,36 @@ from pathlib import Path
 import pytest
 from streamlit.testing.v1 import AppTest
 
+import unified_catalog
+
 
 @pytest.fixture
-def app() -> AppTest:
-    """Start a fresh session on the default recommendations view."""
+def app(tmp_path: Path, monkeypatch) -> AppTest:
+    """Start the recommendations view without an optional IMDb ratings file."""
+    monkeypatch.setattr(unified_catalog, "IMDB_RATINGS_PATH", tmp_path / "missing.tsv.gz")
     return AppTest.from_file(str(Path(__file__).with_name("app.py"))).run()
+
+
+def set_scifi_query(app: AppTest):
+    """Select the established MovieLens-only regression example."""
+    app.selectbox(key="genre").set_value("Sci-Fi")
+    app.number_input(key="min_ratings").set_value(100).run()
 
 
 def test_recommendation_view_returns_same_movies_when_algorithm_switches(app: AppTest):
     assert not app.exception
     assert app.sidebar.radio(key="view").value == "Top K recommendations"
+    assert app.selectbox(key="genre").value == "All genres"
+    assert app.number_input(key="min_ratings").value == 25
+    assert app.number_input(key="k").value == 5
+    set_scifi_query(app)
     full_sort = app.dataframe[0].value
-    assert list(full_sort.columns) == ["Rank", "Movie", "Average rating", "Ratings"]
+    assert list(full_sort.columns)[:5] == [
+        "Rank", "Movie", "Combined score", "Ratings in one source", "Score sources",
+    ]
     assert full_sort["Rank"].tolist() == [1, 2, 3, 4, 5]
-    assert full_sort["Ratings"].tolist() == [251, 211, 278, 131, 196]
+    assert full_sort["Ratings in one source"].tolist() == [251, 211, 278, 131, 196]
+    assert full_sort["Score sources"].tolist() == ["MovieLens"] * 5
     assert "A New Hope" in full_sort.iloc[0]["Movie"]
 
     app.selectbox(key="algorithm").set_value("Bounded min-heap").run()
@@ -31,7 +47,7 @@ def test_recommendation_view_returns_same_movies_when_algorithm_switches(app: Ap
 @pytest.mark.parametrize(
     ("sort_by", "column", "expected_first_three"),
     [
-        ("Most rated", "Ratings", [278, 251, 238]),
+        ("Most rated", "Ratings in one source", [278, 251, 238]),
         ("Highest weighted rating", "Movie", [
             "Star Wars: Episode V - The Empire Strikes Back (1980)",
             "Star Wars: Episode IV - A New Hope (1977)",
@@ -50,6 +66,7 @@ def test_recommendation_view_returns_same_movies_when_algorithm_switches(app: Ap
 def test_sort_control_ranks_the_default_scifi_selection(
     app: AppTest, sort_by, column, expected_first_three
 ):
+    set_scifi_query(app)
     app.selectbox(key="sort_by").set_value(sort_by).run()
     assert not app.exception
     results = app.dataframe[0].value
@@ -57,6 +74,7 @@ def test_sort_control_ranks_the_default_scifi_selection(
 
 
 def test_most_liked_with_inclusive_release_and_rating_date_filters(app: AppTest):
+    set_scifi_query(app)
     app.selectbox(key="sort_by").set_value("Most liked (4+ stars)")
     app.checkbox(key="filter_release_year").check()
     app.checkbox(key="filter_rating_date").check().run()
@@ -84,9 +102,11 @@ def test_most_liked_with_inclusive_release_and_rating_date_filters(app: AppTest)
 
 def test_comparison_view_shows_movies_entering_and_leaving_top_five(app: AppTest):
     app.sidebar.radio(key="view").set_value("Compare rankings").run()
+    set_scifi_query(app)
 
     assert not app.exception
     comparison = app.dataframe[0].value.set_index("Movie")
+    assert {"Combined score", "Activity-weighted score"} <= set(comparison.columns)
     inception = comparison.loc["Inception (2010)"]
     assert (inception["Ordinary rank"], inception["Weighted rank"], inception["Change"]) == (
         ">5", "3", "Entered",
@@ -106,9 +126,8 @@ def test_search_view_shows_matrix_details_and_handles_missing_title(app: AppTest
     assert app.text_input(key="title_query").value == "The Matrix (1999)"
     assert any("Matrix" in heading.value for heading in app.subheader)
     metrics = {metric.label: metric.value for metric in app.metric}
-    assert metrics["Ratings"] == "278"
-    assert "4.192" in metrics["Ordinary average"]
-    assert "4.179" in metrics["Weighted average"]
+    assert metrics["Combined score"] == "4.192/5"
+    assert metrics["Activity-weighted score"] == "4.179/5"
 
     app.text_input(key="title_query").set_value("no movie should match this phrase").run()
 

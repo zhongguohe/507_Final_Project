@@ -1,4 +1,4 @@
-"""Test the unified catalog and optional IMDb display with offline fixtures."""
+"""Test integrated five-star scoring and catalog behavior with offline fixtures."""
 
 from datetime import date
 import gzip
@@ -12,7 +12,7 @@ from streamlit.testing.v1 import AppTest
 from recent_catalog import CatalogFilm
 from recommend import Movie
 import unified_catalog
-from unified_catalog import LANGUAGE_GROUP, build_unified_catalog, filter_unified_films
+from unified_catalog import LANGUAGE_GROUP, build_unified_catalog, film_score, filter_unified_films
 
 
 @pytest.fixture
@@ -45,7 +45,7 @@ def synthetic_catalog(tmp_path: Path, monkeypatch):
         )
     movies = (
         Movie(1, "Alias, The (1999)", ("Drama",), 54, 4.0, 4.3, release_year=1999),
-        Movie(2, "Duplicate MovieLens listing (1999)", ("Drama",), 5, 3.0, 3.0, release_year=1999),
+        Movie(2, "Duplicate MovieLens listing (1999)", ("Drama",), 5, 3.0, 4.8, release_year=1999),
         Movie(3, "Shared title (2026)", ("Drama",), 15, 4.0, 4.0, release_year=2026),
         Movie(4, "Local title (2010)", ("Drama",), 1, 2.5, 2.5, release_year=2010),
     )
@@ -107,7 +107,21 @@ def test_optional_ratings_file_can_be_missing_but_has_a_validated_header(synthet
         build_unified_catalog(movies, films, ratings_path=ratings_path)
 
 
-def test_streamlit_imdb_ranking_comparison_and_title_search(synthetic_catalog, monkeypatch):
+def test_unified_score_averages_sources_on_the_same_scale(synthetic_catalog):
+    movies, films, ratings_path = synthetic_catalog
+    entries = {entry.id: entry for entry in build_unified_catalog(movies, films, ratings_path=ratings_path)}
+
+    joined = entries["movielens:1"]
+    assert film_score(joined) == pytest.approx((4.0 + 9.4 / 2) / 2)
+    assert film_score(joined, weighted=True) == pytest.approx((4.3 + 9.4 / 2) / 2)
+    imdb_only = entries["wikidata:Q2"]
+    assert film_score(imdb_only) == film_score(imdb_only, weighted=True) == pytest.approx(3.6)
+    movielens_only = entries["movielens:4"]
+    assert film_score(movielens_only) == film_score(movielens_only, weighted=True) == 2.5
+    assert film_score(entries["wikidata:Q3"]) is None
+
+
+def test_streamlit_unified_ranking_comparison_and_title_search(synthetic_catalog, monkeypatch):
     movies, films, ratings_path = synthetic_catalog
     entries = build_unified_catalog(movies, films, ratings_path=ratings_path)
     monkeypatch.setattr(
@@ -124,28 +138,48 @@ def test_streamlit_imdb_ranking_comparison_and_title_search(synthetic_catalog, m
     assert "<strong>2</strong> films with IMDb scores" in hero
     assert "<strong>100,836</strong> MovieLens rating records" in hero
 
-    app.radio(key="top_source").set_value("IMDb ratings").run()
-    app.selectbox(key="imdb_language").set_value(LANGUAGE_GROUP).run()
     assert not app.exception
-    assert app.dataframe[0].value["Film"].tolist() == ["Joined release", "Shared title (2026)"]
-    app.selectbox(key="imdb_order").set_value("Most IMDb votes").run()
+    assert all(radio.key != "top_source" for radio in app.radio)
+    rows = app.dataframe[0].value
+    assert rows["Movie"].tolist() == [
+        "Joined release", "Duplicate MovieLens listing (1999)", "Shared title (2026)",
+    ]
+    assert rows["Combined score"].tolist() == pytest.approx([4.350, 3.850, 3.600])
+    assert rows["Ratings in one source"].tolist() == [100, 100, 500]
+    assert rows["Score sources"].tolist() == ["MovieLens + IMDb", "MovieLens + IMDb", "IMDb"]
+    app.selectbox(key="algorithm").set_value("Bounded min-heap").run()
     assert not app.exception
-    assert app.dataframe[0].value["Film"].iloc[0] == "Shared title (2026)"
+    assert app.dataframe[0].value.equals(rows)
+
+    app.number_input(key="min_ratings").set_value(101).run()
+    assert app.dataframe[0].value["Movie"].tolist() == ["Shared title (2026)"]
+    app.number_input(key="min_ratings").set_value(25)
+    app.selectbox(key="original_language").set_value(LANGUAGE_GROUP)
+    app.checkbox(key="filter_release_year").check().run()
+    app.slider(key="release_year_range").set_range(2026, 2026).run()
+    assert not app.exception
+    assert app.dataframe[0].value["Movie"].tolist() == ["Shared title (2026)"]
 
     app.sidebar.radio(key="view").set_value("Compare rankings").run()
-    app.radio(key="compare_source").set_value("IMDb score vs votes").run()
-    app.selectbox(key="imdb_language").set_value(LANGUAGE_GROUP)
-    app.number_input(key="imdb_k").set_value(1).run()
+    app.selectbox(key="original_language").set_value("All languages")
+    app.checkbox(key="filter_release_year").uncheck()
+    app.number_input(key="k").set_value(1).run()
     assert not app.exception
-    ranks = app.dataframe[0].value.set_index("Film")
-    assert tuple(ranks.loc["Joined release", ["Score rank", "Vote rank"]]) == ("1", ">1")
-    assert tuple(ranks.loc["Shared title (2026)", ["Score rank", "Vote rank"]]) == (">1", "1")
+    ranks = app.dataframe[0].value.set_index("Movie")
+    assert tuple(ranks.loc["Joined release", ["Ordinary rank", "Weighted rank"]]) == ("1", ">1")
+    assert tuple(ranks.loc["Duplicate MovieLens listing (1999)", [
+        "Ordinary rank", "Weighted rank",
+    ]]) == (">1", "1")
 
     app.sidebar.radio(key="view").set_value("Search titles").run()
     app.text_input(key="title_query").set_value("l'ete original").run()
     assert not app.exception
     assert app.subheader[0].value == "Joined release"
     metrics = {metric.label: metric.value for metric in app.metric}
-    assert metrics["Ratings"] == "54"
-    assert metrics["IMDb score"] == "9.4/10"
-    assert metrics["IMDb votes"] == "100"
+    assert metrics["Combined score"] == "4.350/5"
+    assert metrics["Activity-weighted score"] == "4.500/5"
+    assert "IMDb score" not in metrics
+    details = next(expander for expander in app.expander if expander.label == "Rating source details")
+    source_text = " ".join(element.value for element in details.markdown)
+    assert "MovieLens · 4.000/5 from 54 rating records" in source_text
+    assert "IMDb · 9.4/10 from 100 votes" in source_text
