@@ -116,6 +116,14 @@ def test_streamlit_imdb_ranking_comparison_and_title_search(synthetic_catalog, m
     monkeypatch.setattr(unified_catalog, "IMDB_RATINGS_PATH", ratings_path)
     app = AppTest.from_file(str(Path(__file__).with_name("app.py"))).run()
 
+    hero = next(
+        element.proto.body for element in app.get("html")
+        if 'class="movie-hero"' in element.proto.body
+    )
+    assert "<strong>7</strong> films in the combined catalog" in hero
+    assert "<strong>2</strong> films with IMDb scores" in hero
+    assert "<strong>100,836</strong> MovieLens rating records" in hero
+
     app.radio(key="top_source").set_value("IMDb ratings").run()
     app.selectbox(key="imdb_language").set_value(LANGUAGE_GROUP).run()
     assert not app.exception

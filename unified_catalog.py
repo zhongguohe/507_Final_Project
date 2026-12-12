@@ -84,18 +84,23 @@ def _read_imdb_ratings(
 
     ratings = {}
     with gzip.open(path, "rt", encoding="utf-8", newline="") as source:
-        rows = csv.DictReader(source, delimiter="\t")
-        required = {"tconst", "averageRating", "numVotes"}
-        if not required.issubset(rows.fieldnames or ()):
+        rows = csv.reader(source, delimiter="\t")
+        columns = {name: idx for idx, name in enumerate(next(rows, ()))}
+        required = ("tconst", "averageRating", "numVotes")
+        if not all(name in columns for name in required):
             raise ValueError("IMDb ratings file must contain tconst, averageRating and numVotes")
+        id_column, score_column, votes_column = (columns[name] for name in required)
+        last_column = max(id_column, score_column, votes_column)
         for row in rows:
-            imdb_id = row["tconst"]
+            if len(row) <= last_column:
+                continue
+            imdb_id = row[id_column]
             if imdb_id not in known_ids:
                 continue
             try:
-                score = float(row["averageRating"])
-                votes = int(row["numVotes"])
-            except (TypeError, ValueError):
+                score = float(row[score_column])
+                votes = int(row[votes_column])
+            except ValueError:
                 continue
             if 1 <= score <= 10 and votes > 0:
                 ratings[imdb_id] = score, votes

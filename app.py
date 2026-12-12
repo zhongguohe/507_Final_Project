@@ -16,7 +16,7 @@ from recommend import (
     load_movies,
     rank_top_movies,
 )
-from unified_catalog import IMDB_RATINGS_PATH, build_unified_catalog
+from unified_catalog import IMDB_RATINGS_PATH, UnifiedFilm, build_unified_catalog
 from unified_views import show_imdb_rankings, show_unified_search
 
 
@@ -94,9 +94,14 @@ def current_unified_catalog():
     return films
 
 
-def show_intro(movies: tuple[Movie, ...]):
-    """Show the catalog title, purpose, and dataset size."""
-    ratings = sum(movie.rating_count for movie in movies)
+def show_intro(movies: tuple[Movie, ...], films: tuple[UnifiedFilm, ...]):
+    """Show the combined catalog size and the available rating coverage."""
+    movielens_ratings = sum(movie.rating_count for movie in movies)
+    imdb_titles = {film.imdb_id for film in films if film.imdb_rating is not None}
+    imdb_stat = (
+        f"<strong>{len(imdb_titles):,}</strong> films with IMDb scores"
+        if imdb_titles else "IMDb scores available with a local ratings file"
+    )
     st.html(
         f"""
         <header class="movie-hero">
@@ -104,8 +109,9 @@ def show_intro(movies: tuple[Movie, ...]):
             <h1>MovieLens Explorer</h1>
             <p>Find highly rated films, compare scoring rules, and explore recent releases by original language.</p>
             <div class="movie-hero__stats">
-                <span><strong>{len(movies):,}</strong> MovieLens movies</span>
-                <span><strong>{ratings:,}</strong> MovieLens ratings</span>
+                <span><strong>{len(films):,}</strong> films in the combined catalog</span>
+                <span>{imdb_stat}</span>
+                <span><strong>{movielens_ratings:,}</strong> MovieLens rating records</span>
             </div>
         </header>
         """
@@ -346,13 +352,14 @@ def main():
         )
         view = st.radio("Explore", VIEWS, key="view")
 
-    show_intro(movies)
+    films = current_unified_catalog()
+    show_intro(movies, films)
     st.header(view)
     if view == "International & recent films":
         show_international_catalog()
         return
     if view == "Search titles":
-        show_unified_search(current_unified_catalog())
+        show_unified_search(films)
         return
 
     compare = view == "Compare rankings"
@@ -362,7 +369,7 @@ def main():
             horizontal=True, key="compare_source",
         )
         if comparison_kind == "IMDb score vs votes":
-            show_imdb_rankings(current_unified_catalog(), compare=True)
+            show_imdb_rankings(films, compare=True)
             return
         st.write("Compare equal-weight ratings with scores that give frequent raters more influence.")
     else:
@@ -371,7 +378,7 @@ def main():
             horizontal=True, key="top_source",
         )
         if ranking_source == "IMDb ratings":
-            show_imdb_rankings(current_unified_catalog())
+            show_imdb_rankings(films)
             return
         st.caption(
             "MovieLens Latest Small contains ratings through 2018. "
