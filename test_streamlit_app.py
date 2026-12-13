@@ -44,6 +44,36 @@ def test_recommendation_view_returns_same_movies_when_algorithm_switches(app: Ap
     assert app.dataframe[0].value.equals(full_sort)
 
 
+@pytest.mark.parametrize("view", ["Top K recommendations", "Compare rankings"])
+def test_ranking_explains_unscored_titles_separately_from_high_minimum(app: AppTest, view):
+    app.sidebar.radio(key="view").set_value(view).run()
+    assert app.selectbox(key="genre").value == "All genres"
+    app.selectbox(key="original_language").set_value("Chinese languages")
+    app.checkbox(key="filter_release_year").check().run()
+    app.slider(key="release_year_range").set_range(2026, 2026).run()
+
+    assert not app.exception
+    assert not app.dataframe
+    info = " ".join(message.value for message in app.info).casefold()
+    assert "matching films have no bundled scores" in info
+    assert "international & recent films" in info
+    assert "local imdb ratings file" in info
+
+    app.selectbox(key="genre").set_value("Sci-Fi")
+    app.selectbox(key="original_language").set_value("All languages")
+    app.checkbox(key="filter_release_year").uncheck().run()
+    assert not app.exception
+    assert app.dataframe
+
+    app.number_input(key="min_ratings").set_value(1_000_000).run()
+
+    assert not app.exception
+    assert not app.dataframe
+    info = " ".join(message.value for message in app.info).casefold()
+    assert "no rated movies match these filters" in info
+    assert "matching films have no bundled scores" not in info
+
+
 @pytest.mark.parametrize(
     ("sort_by", "column", "expected_first_three"),
     [

@@ -21,6 +21,7 @@ from unified_catalog import (
     LANGUAGE_GROUP,
     UnifiedFilm,
     build_unified_catalog,
+    film_score,
     filter_unified_films,
     ranking_catalog,
     score_sources,
@@ -427,6 +428,20 @@ def main():
             if (original := sources[movie.movie_id].movie) is not None and original.rating_count > 0
         ]
     if not candidates:
+        if (
+            genre is None and dates is None and order != "most_liked"
+            and not any(film.imdb_rating is not None for film in films)
+        ):
+            matches = filter_unified_films(films, language=language, years=years)
+            if any(film.film is not None for film in matches) and all(
+                film_score(film) is None for film in matches
+            ):
+                st.info(
+                    "The matching films have no bundled scores. Browse the Wikidata titles under "
+                    "**International & recent films**, or load the local IMDb ratings file to rank them. "
+                    "See **Optional local IMDb file** in the README for setup."
+                )
+                return
         st.info("No rated movies match these filters. Try a wider date range or a lower rating minimum.")
     elif compare:
         show_comparison(candidates, sources, k, algorithm)

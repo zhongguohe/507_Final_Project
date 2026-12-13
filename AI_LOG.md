@@ -55,3 +55,7 @@ I wanted MovieLens and IMDb titles to appear in the same ranking. I used AI to h
 ## December 12, 2026 | Evaluation and reproducible findings
 
 I asked AI to help improve the repository before submission. I wanted the algorithm choice to be reproducible from a clean clone, so I used AI to extend the benchmark across more K values, document the observed trade-off, and add tests for ranking precision and the bundled data. I kept the MovieLens-only example in the README because anyone can repeat it using the repository files. I added score changes and film details to Compare so I could trace a change in rank back to the scores that produced it.
+
+## December 12, 2026 | Empty ranking guidance
+
+I asked AI to help clarify why recent films can be found in the catalog even when their scores are unavailable. I added a message that points readers using the bundled data to the recent-film browser or local IMDb setup. I kept the existing filter guidance for cases where scores are available and the filters exclude them.

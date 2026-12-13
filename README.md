@@ -31,7 +31,7 @@ Use the sidebar to answer which well-rated sci-fi films reach the Top 5, and whe
 3. **Search titles.** Search for `The Matrix (1999)`. The detail page shows an ordinary score of **4.192/5** and an activity-weighted score of **4.179/5**, based on **278** MovieLens records. Open **Rating source details** to check the count.
 4. **International & recent films.** Browse the Wikidata snapshot by language, year, or title. Search `给阿嬷的情书` or `Dear You` to locate a 2026 release by either title. Titles with no score remain searchable and display `N/A` in **Search titles**.
 
-Both ranking views let you use a MovieLens genre, an original language, and inclusive date ranges. **All genres** keeps films without a recorded MovieLens genre. **All languages** keeps films without recorded original-language metadata. The **Last rating date range (UTC)** and **Most liked (4+ stars)** use MovieLens ratings. Date filters choose eligible films, and scores use each film's full available rating history.
+Both ranking views let you use a MovieLens genre, an original language, and inclusive date ranges. **All genres** keeps films without a recorded MovieLens genre. **All languages** keeps films without recorded original-language metadata. The **Last rating date range (UTC)** and **Most liked (4+ stars)** use MovieLens ratings. Date filters choose eligible films. Eligible films keep their MovieLens averages and any IMDb aggregate from the local snapshot.
 
 ### Combined ratings
 
