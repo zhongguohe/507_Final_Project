@@ -25,7 +25,7 @@ from unified_catalog import (
     ranking_catalog,
     score_sources,
 )
-from unified_views import imdb_credit, show_unified_search
+from unified_views import imdb_credit, show_film_details, show_unified_search
 
 
 VIEWS = (
@@ -263,7 +263,7 @@ def rank_change(ordinary: int | None, weighted: int | None) -> str:
 
 
 def show_comparison(candidates: list[Movie], sources: dict[int, UnifiedFilm], k: int, algorithm: str):
-    """Show ranks, scores, and movement for movies on either Top K list."""
+    """Show rank and score changes, with source details for any ranked movie."""
     comparison = compare_weighting(candidates, k, algorithm)
     eligible, shared, entered = st.columns(3)
     eligible.metric("Eligible movies", len(candidates), border=True)
@@ -286,6 +286,7 @@ def show_comparison(candidates: list[Movie], sources: dict[int, UnifiedFilm], k:
             "Combined score": movie.average_rating,
             "Weighted rank": str(weighted or f">{k}"),
             "Activity-weighted score": movie.weighted_average_rating,
+            "Score change": movie.weighted_average_rating - movie.average_rating,
             "Change": rank_change(ordinary, weighted),
         }
         for movie, ordinary, weighted in comparison
@@ -297,9 +298,21 @@ def show_comparison(candidates: list[Movie], sources: dict[int, UnifiedFilm], k:
             "Movie": st.column_config.TextColumn(width="large"),
             "Combined score": st.column_config.NumberColumn("Combined score / 5", format="%.3f"),
             "Activity-weighted score": st.column_config.NumberColumn("Activity-weighted score / 5", format="%.3f"),
+            "Score change": st.column_config.NumberColumn(format="%.3f"),
+            "Change": st.column_config.TextColumn("Rank movement"),
         },
     )
-    st.caption(f"A rank of >{k} means the movie is outside that list’s Top {k}.")
+    st.caption(
+        f"A rank of >{k} means the movie is outside that list’s Top {k}. "
+        "Score change is the weighted score minus the ordinary combined score."
+    )
+    compared = {movie.movie_id: movie.title for movie, _, _ in comparison}
+    selected_id = st.selectbox(
+        "Inspect a film from either ranking", list(compared), index=None,
+        format_func=compared.__getitem__, key="comparison_title",
+    )
+    if selected_id is not None:
+        show_film_details(sources[selected_id])
 
 
 def show_international_catalog():
@@ -409,7 +422,10 @@ def main():
         matching_ids = {film.id for film in filter_unified_films(films, language=language)}
         candidates = [movie for movie in candidates if sources[movie.movie_id].id in matching_ids]
     if order == "most_liked":
-        candidates = [movie for movie in candidates if sources[movie.movie_id].movie is not None]
+        candidates = [
+            movie for movie in candidates
+            if (original := sources[movie.movie_id].movie) is not None and original.rating_count > 0
+        ]
     if not candidates:
         st.info("No rated movies match these filters. Try a wider date range or a lower rating minimum.")
     elif compare:

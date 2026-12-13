@@ -31,7 +31,11 @@ WIKIDATA_ID = re.compile(r"Q[1-9][0-9]*")
 
 @dataclass(frozen=True)
 class UnifiedFilm:
-    """One display record with at least one source and optional IMDb ratings."""
+    """A catalog entry with a stable ID and at least one metadata source.
+
+    An IMDb ID can exist without ratings. IMDb score and vote count are either
+    both absent or a score in [1, 10] paired with a positive vote count.
+    """
 
     id: str
     title: str
@@ -256,7 +260,10 @@ def filter_unified_films(
     """Filter by original language, inclusive release years and either title."""
     selected = language.strip().casefold() if language else ""
     languages = CHINESE_LANGUAGES if selected == LANGUAGE_GROUP.casefold() else {selected}
-    fragment = normalize_title(query.strip())
+    query = query.strip()
+    fragment = normalize_title(query)
+    if query and not fragment:
+        return []
     return [
         film for film in films
         if (not selected or any(name.casefold() in languages for name in film.languages))

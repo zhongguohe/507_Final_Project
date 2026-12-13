@@ -21,6 +21,19 @@ def test_top_k_applies_tie_breakers_at_cutoff(algorithm):
     assert [movie.movie_id for movie in ranked] == [1, 10]
 
 
+@pytest.mark.parametrize("algorithm", ["sort", "heap"])
+def test_top_k_preserves_score_precision_at_cutoff(algorithm):
+    movies = [
+        Movie(1, "More ratings", ("Sci-Fi",), 300, 4.3211),
+        Movie(2, "Slightly higher score", ("Sci-Fi",), 100, 4.3214),
+        Movie(3, "Highest score", ("Sci-Fi",), 100, 4.5),
+    ]
+
+    for candidates in (movies, list(reversed(movies))):
+        ranked = top_movies(candidates, "Sci-Fi", min_ratings=100, k=2, algorithm=algorithm)
+        assert [movie.movie_id for movie in ranked] == [3, 2]
+
+
 def test_heap_matches_sort_on_movielens_candidates():
     movies = load_rated_movies()
     sci_fi = list(eligible_movies(movies, "sci-fi", 100))

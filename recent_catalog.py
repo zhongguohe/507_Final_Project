@@ -51,7 +51,10 @@ def filter_films(
     if order not in ("latest", "earliest", "title"):
         raise ValueError("order must be 'latest', 'earliest', or 'title'")
     requested_language = language.strip().casefold() if language else None
-    fragment = normalize_title(query.strip())
+    query = query.strip()
+    fragment = normalize_title(query)
+    if query and not fragment:
+        return []
     matches = [
         film
         for film in films

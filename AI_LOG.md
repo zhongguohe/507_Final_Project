@@ -51,3 +51,7 @@ I wanted to check which 2026 Chinese-language films had the highest scores and f
 ## December 11, 2026 | One five-star score for both sources
 
 I wanted MovieLens and IMDb titles to appear in the same ranking. I used AI to help implement and test a five-star score that halves the IMDb rating and averages it with the MovieLens score when both exist. I kept the MovieLens activity-weighted comparison by replacing only the MovieLens component in the second ranking. I checked that the Top K view and the title details showed the same result for a 2026 Chinese-language film.
+
+## December 12, 2026 | Evaluation and reproducible findings
+
+I asked AI to help improve the repository before submission. I wanted the algorithm choice to be reproducible from a clean clone, so I used AI to extend the benchmark across more K values, document the observed trade-off, and add tests for ranking precision and the bundled data. I kept the MovieLens-only example in the README because anyone can repeat it using the repository files. I added score changes and film details to Compare so I could trace a change in rank back to the scores that produced it.

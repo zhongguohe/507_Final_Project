@@ -1,5 +1,6 @@
 """Test integrated five-star scoring and catalog behavior with offline fixtures."""
 
+from dataclasses import replace
 from datetime import date
 import gzip
 import json
@@ -9,8 +10,9 @@ from zipfile import ZipFile
 import pytest
 from streamlit.testing.v1 import AppTest
 
-from recent_catalog import CatalogFilm
-from recommend import Movie
+from load_data import count_records
+from recent_catalog import CatalogFilm, load_catalog
+from recommend import Movie, load_movies
 import unified_catalog
 from unified_catalog import LANGUAGE_GROUP, build_unified_catalog, film_score, filter_unified_films
 
@@ -93,6 +95,23 @@ def test_unified_filters_search_aliases_and_match_chinese_languages(synthetic_ca
         "Joined release",
     ]
     assert filter_unified_films(entries, language="Canto") == []
+    assert filter_unified_films(entries, query="\u0301") == []
+    assert filter_unified_films(entries, query="  ") == list(entries)
+
+
+def test_bundled_catalog_references_can_be_reproduced_offline():
+    movies = load_movies()
+    films = load_catalog()
+    mappings = json.loads(unified_catalog.WIKIDATA_IMDB_PATH.read_text(encoding="utf-8"))
+    with ZipFile(unified_catalog.DATA_ARCHIVE) as archive:
+        assert len({movie.movie_id for movie in movies}) == count_records(archive, "movies.csv")
+        assert sum(movie.rating_count for movie in movies) == count_records(archive, "ratings.csv")
+    assert mappings.keys() <= {film.id for film in films}
+    assert len(set(mappings.values())) == len(mappings)
+
+    merged = build_unified_catalog(movies, films, ratings_path=None)
+    assert len({entry.id for entry in merged}) == len(merged)
+    assert {entry.film.id for entry in merged if entry.film} == {film.id for film in films}
 
 
 def test_optional_ratings_file_can_be_missing_but_has_a_validated_header(synthetic_catalog):
@@ -170,6 +189,12 @@ def test_streamlit_unified_ranking_comparison_and_title_search(synthetic_catalog
     assert tuple(ranks.loc["Duplicate MovieLens listing (1999)", [
         "Ordinary rank", "Weighted rank",
     ]]) == (">1", "1")
+    assert ranks.loc["Joined release", "Score change"] == pytest.approx(0.15)
+    app.selectbox(key="comparison_title").set_value(1).run()
+    assert not app.exception
+    assert app.subheader[0].value == "Joined release"
+    details = next(expander for expander in app.expander if expander.label == "Rating source details")
+    assert "MovieLens with activity weighting · 4.300/5" in [element.value for element in details.markdown]
 
     app.sidebar.radio(key="view").set_value("Search titles").run()
     app.text_input(key="title_query").set_value("l'ete original").run()
@@ -183,3 +208,17 @@ def test_streamlit_unified_ranking_comparison_and_title_search(synthetic_catalog
     source_text = " ".join(element.value for element in details.markdown)
     assert "MovieLens · 4.000/5 from 54 rating records" in source_text
     assert "IMDb · 9.4/10 from 100 votes" in source_text
+
+
+def test_most_liked_requires_movie_lens_rating_history(synthetic_catalog, monkeypatch):
+    movies, films, ratings_path = synthetic_catalog
+    unrated = replace(movies[0], rating_count=0, average_rating=None, weighted_average_rating=None)
+    entries = build_unified_catalog((unrated, *movies[1:]), films, ratings_path=ratings_path)
+    monkeypatch.setattr(unified_catalog, "build_unified_catalog", lambda *_args, **_kwargs: entries)
+    monkeypatch.setattr(unified_catalog, "IMDB_RATINGS_PATH", ratings_path)
+    app = AppTest.from_file(str(Path(__file__).with_name("app.py"))).run()
+
+    assert "Joined release" in app.dataframe[0].value["Movie"].tolist()
+    app.selectbox(key="sort_by").set_value("Most liked (4+ stars)").run()
+    assert not app.exception
+    assert app.dataframe[0].value["Movie"].tolist() == ["Duplicate MovieLens listing (1999)"]

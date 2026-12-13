@@ -4,21 +4,32 @@ SI 507 capstone project. Streamlit ranks a single catalog of MovieLens and recen
 
 ## Setup and data
 
-Clone the repository and run commands from its top folder. The Streamlit app and test suite require Python 3.11 or newer. The standalone command-line program and benchmark use the standard library and run on Python 3.10 or newer. All modes use the bundled `ml-latest-small.zip`. Run `python load_data.py` to verify that the archive contains 9,742 movie records and 100,836 rating records.
+The Streamlit app and test suite require Python 3.11 or newer. The standalone command-line program and benchmark use the standard library and run on Python 3.10 or newer. The clone includes the MovieLens archive and the Wikidata metadata snapshot.
+
+```sh
+git clone https://github.com/zhongguohe/507_Final_Project.git
+cd 507_Final_Project
+python -m pip install -r requirements.txt pytest
+python load_data.py
+python -m pytest
+```
+
+The loader reports 9,742 movies and 100,836 MovieLens rating records.
 
 ## Launch the Streamlit app
 
 ```sh
-python -m pip install -r requirements.txt
 python -m streamlit run app.py
 ```
 
-Use the sidebar to choose an explorer view.
+### Reproduce a MovieLens finding from a clean clone
 
-1. **Top K recommendations.** Start with **All genres** and the default minimum of **25** ratings. With the optional IMDb file loaded, choose **Chinese languages**, open **Date filters**, turn on **Filter by release year**, and set both ends of **Release year range** to **2026**. Select **Highest combined rating**. Switch between **Full sort** and **Bounded min-heap** to check that the order stays the same.
-2. **Compare rankings.** Rank one set of films using the ordinary combined score and again after weighting the MovieLens component by user activity. The table shows which films moved, entered, or left the Top K.
-3. **Search titles.** Search for `The Matrix`, `给阿嬷的情书`, or `Dear You`. Choose a match to see the combined score and open the source details to inspect each provider's score and rating count. Titles with no score remain searchable and show `N/A`.
-4. **International & recent films.** Browse the 2019–2026 Wikidata snapshot by original language, release year, or title.
+Use the sidebar to answer which well-rated sci-fi films reach the Top 5, and whether weighting prolific raters changes that list. The expected results below use the bundled data.
+
+1. **Top K recommendations.** Choose **Sci-Fi**, set **Minimum ratings** to **100**, and keep **Top K** at **5**. The app shows five of 33 qualifying films, with *Star Wars: Episode IV – A New Hope* first. Switch between **Full sort** and **Bounded min-heap** to check that the order stays the same.
+2. **Compare rankings.** Apply the same filters. One film enters the Top 5 and one leaves. *Inception* enters at rank 3, gaining 0.124 points on the five-star scale, and *Eternal Sunshine of the Spotless Mind* leaves. Choose *Inception* under **Inspect a film from either ranking**, then open **Rating source details** to see the scores behind that change. The comparison measures how this catalog responds to rating activity.
+3. **Search titles.** Search for `The Matrix (1999)`. The detail page shows an ordinary score of **4.192/5** and an activity-weighted score of **4.179/5**, based on **278** MovieLens records. Open **Rating source details** to check the count.
+4. **International & recent films.** Browse the Wikidata snapshot by language, year, or title. Search `给阿嬷的情书` or `Dear You` to locate a 2026 release by either title. Titles with no score remain searchable and display `N/A` in **Search titles**.
 
 Both ranking views let you use a MovieLens genre, an original language, and inclusive date ranges. **All genres** keeps films without a recorded MovieLens genre. **All languages** keeps films without recorded original-language metadata. The **Last rating date range (UTC)** and **Most liked (4+ stars)** use MovieLens ratings. Date filters choose eligible films, and scores use each film's full available rating history.
 
@@ -31,6 +42,8 @@ The app divides the IMDb score by two to put it on the MovieLens five-star scale
 For personal, non-commercial use on your computer, download the official compressed ratings file and save it as `.local-data/title.ratings.tsv.gz` in the repository folder. Streamlit loads the file on its next rerun. The ratings file stays local and Git ignores it. With the bundled files alone, Streamlit can rank titles with MovieLens scores and search the full combined catalog. [IMDb ratings download](https://datasets.imdbws.com/title.ratings.tsv.gz) · [IMDb non-commercial datasets](https://developer.imdb.com/non-commercial-datasets/) · [IMDb data usage terms](https://help.imdb.com/article/imdb/general-information/can-i-use-imdb-data-in-my-software/G5JTRESSHJBBHTGX)
 
 Information courtesy of IMDb (https://www.imdb.com). Used with permission.
+
+To rank 2026 Chinese-language films with the local file, open **Top K recommendations**, leave **All genres**, and select **Chinese languages**. Under **Date filters**, turn on **Filter by release year** and set both endpoints to **2026**. Use **Highest combined rating**, **Minimum ratings** of **25**, and **Top K** of **5**. The result reflects the scores and vote counts in the local snapshot.
 
 ## Get movie recommendations
 
@@ -68,15 +81,18 @@ When redirecting output from a terminal with a legacy encoding, use `python -X u
 
 ```sh
 python benchmark.py
+python benchmark.py --catalog combined
 ```
 
-The benchmark verifies that both methods return the same results on the same candidate lists before timing. It times ranking after loading and filtering, alternates which algorithm runs first, and reports the median per call. With `n` eligible movies and `m = min(k, n)`, the full sort takes `O(n log(n + 1))` worst-case time and `O(n)` additional space. The min-heap keeps at most `m` movies, replacing its lowest-priority entry when a better movie arrives. Including sorting its finalists, it takes `O(n log(m + 1))` worst-case time and `O(m)` additional space for positive `k`. Measured times depend on candidate order, `k`, and the Python environment.
+The first command uses MovieLens scores. The second exercises the same scoring and catalog path as Streamlit with bundled data and works from a clean clone. If you have the local ratings file, add `--with-local-imdb` to the second command to measure ranking on that catalog.
+
+The benchmark checks that both algorithms return identical ordered results before timing each case. It measures ranking after loading and filtering, alternates execution order, and reports median milliseconds per call. It tests small, middle, and large K values on the same candidates. The sample results and complexity analysis are in [SPEC.md](SPEC.md#3-data-structure-and-algorithm-decision).
 
 ## Run the test suite
 
 ```sh
-python -m pip install -r requirements.txt pytest
 python -m pytest
+python -m pytest -q test_recommend.py::test_top_k_applies_tie_breakers_at_cutoff
 ```
 
 ## Dataset credit

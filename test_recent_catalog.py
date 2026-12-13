@@ -40,6 +40,7 @@ def test_catalog_filters_original_language_and_accent_insensitive_titles(tmp_pat
     assert filter_films(films, language="Fr") == []
     assert filter_films(films, language="English", query="  l'ete  ") == films[:1]
     assert filter_films(films, query="ECLIPSE") == [films[1]]
+    assert filter_films(films, query="\u0301") == []
     assert filter_films(films, order="earliest") == [films[3], films[1], films[0], films[2]]
     assert filter_films(films, order="latest") == [films[2], films[0], films[1], films[3]]
     assert filter_films(films, order="title") == [films[2], films[3], films[0], films[1]]

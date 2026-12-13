@@ -37,6 +37,13 @@ def show_unified_search(films: tuple[UnifiedFilm, ...]):
         )
         film = by_id[selected]
 
+    show_film_details(film)
+    if film.imdb_rating is not None:
+        imdb_credit()
+
+
+def show_film_details(film: UnifiedFilm):
+    """Explain the source scores behind a film's ranking and search result."""
     with st.container(key="title_details", border=True):
         st.subheader(film.title)
         if film.original_title and film.original_title != film.title:
@@ -65,10 +72,10 @@ def show_unified_search(films: tuple[UnifiedFilm, ...]):
                         f"MovieLens · {format_score(movie.average_rating)} "
                         f"from {movie.rating_count:,} rating records"
                     )
+                    if movie.weighted_average_rating is not None:
+                        st.write(f"MovieLens with activity weighting · {format_score(movie.weighted_average_rating)}")
                 if film.imdb_rating is not None:
                     st.write(f"IMDb · {film.imdb_rating:.1f}/10 from {film.imdb_votes:,} votes")
-        if film.imdb_rating is not None:
-            imdb_credit()
         if film.imdb_id:
             st.link_button("View on IMDb", f"https://www.imdb.com/title/{film.imdb_id}/")
         if film.film:
